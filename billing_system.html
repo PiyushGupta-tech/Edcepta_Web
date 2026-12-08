@@ -3,64 +3,67 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quick Billing | EDCEPTA EDUCATION</title>
+    <title>Invoice Generator | EDCEPTA EDUCATION</title>
     <link rel="stylesheet" href="styles.css?v=87">
     <style>
-        .billing-page {
-            padding: 1.5rem 0 3rem;
-            min-height: calc(100vh - 80px);
+        :root {
+            --inv-ink: #111111;
+            --inv-muted: #444444;
+            --inv-line: #222222;
+            --inv-soft: #f4f4f4;
         }
-        .billing-header {
-            margin-bottom: 1.25rem;
+
+        .billing-page {
+            padding: 1.25rem 0 3rem;
         }
         .billing-header h1 {
-            font-size: clamp(1.5rem, 3vw, 2rem);
+            font-size: clamp(1.45rem, 3vw, 1.9rem);
             color: var(--dark-text);
-            margin-bottom: 0.35rem;
+            margin-bottom: 0.3rem;
         }
         .billing-header p {
             color: var(--text-secondary);
-            max-width: 42rem;
+            max-width: 46rem;
         }
         .billing-layout {
             display: grid;
-            grid-template-columns: minmax(0, 1.6fr) minmax(300px, 0.9fr);
-            gap: 1.25rem;
+            grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.95fr);
+            gap: 1.1rem;
             align-items: start;
+            margin-top: 1rem;
         }
-        .billing-panel {
+        .panel {
             background: var(--bg-card);
             border: 1px solid var(--border-color);
             border-radius: 12px;
-            padding: 1rem 1.1rem;
+            padding: 1rem;
         }
-        .billing-toolbar {
+        .panel h2 {
+            font-size: 1.05rem;
+            color: var(--dark-text);
+            margin-bottom: 0.8rem;
+        }
+        .toolbar {
             display: flex;
+            gap: 0.7rem;
             flex-wrap: wrap;
-            gap: 0.75rem;
-            margin-bottom: 0.9rem;
+            margin-bottom: 0.8rem;
             align-items: center;
         }
         .billing-search {
             flex: 1 1 220px;
             min-width: 0;
-            padding: 0.7rem 0.9rem;
+            padding: 0.65rem 0.8rem;
             border: 1px solid var(--border-color);
             border-radius: 8px;
             font-size: 0.95rem;
-            background: #fff;
         }
-        .billing-search:focus {
-            outline: none;
-            border-color: var(--primary-color);
-        }
-        .billing-meta {
+        .meta {
             color: var(--text-tertiary);
             font-size: 0.85rem;
-            white-space: nowrap;
         }
         .product-list {
-            max-height: min(70vh, 720px);
+            max-height: min(58vh, 620px);
             overflow: auto;
             border: 1px solid var(--border-color);
             border-radius: 10px;
@@ -68,58 +71,39 @@
         .product-row {
             display: grid;
             grid-template-columns: auto minmax(0, 1fr) auto;
-            gap: 0.75rem;
+            gap: 0.7rem;
             align-items: center;
-            padding: 0.75rem 0.85rem;
+            padding: 0.7rem 0.8rem;
             border-bottom: 1px solid var(--border-color);
         }
-        .product-row:last-child {
-            border-bottom: none;
-        }
-        .product-row.is-selected {
-            background: rgba(249, 115, 22, 0.06);
-        }
-        .product-check {
-            width: 18px;
-            height: 18px;
-            accent-color: var(--primary-color);
-        }
+        .product-row:last-child { border-bottom: none; }
+        .product-row.is-selected { background: rgba(249, 115, 22, 0.06); }
+        .product-check { width: 18px; height: 18px; accent-color: var(--primary-color); }
         .product-info h3 {
-            font-size: 0.95rem;
+            font-size: 0.92rem;
             color: var(--dark-text);
-            margin-bottom: 0.15rem;
             line-height: 1.35;
+            margin-bottom: 0.15rem;
         }
-        .product-info .meta {
-            font-size: 0.8rem;
+        .product-info .sub {
+            font-size: 0.78rem;
             color: var(--text-tertiary);
         }
         .product-side {
             display: flex;
             flex-direction: column;
             align-items: flex-end;
-            gap: 0.4rem;
-            min-width: 110px;
+            gap: 0.35rem;
+            min-width: 108px;
         }
         .product-price {
             font-weight: 700;
             color: var(--primary-color);
-            font-size: 0.95rem;
-            text-align: right;
-        }
-        .product-price-base {
-            display: block;
-            font-size: 0.75rem;
-            font-weight: 500;
-            color: var(--text-tertiary);
-        }
-        .product-price-final {
-            display: block;
+            font-size: 0.92rem;
         }
         .qty-control {
             display: inline-flex;
             align-items: center;
-            gap: 0.25rem;
             border: 1px solid var(--border-color);
             border-radius: 8px;
             overflow: hidden;
@@ -131,206 +115,273 @@
             width: 28px;
             height: 28px;
             cursor: pointer;
-            font-size: 1rem;
-            color: var(--dark-text);
         }
-        .qty-control button:disabled {
-            opacity: 0.45;
-            cursor: not-allowed;
-        }
+        .qty-control button:disabled { opacity: 0.45; cursor: not-allowed; }
         .qty-control input {
-            width: 42px;
+            width: 40px;
             border: none;
             text-align: center;
             font-size: 0.9rem;
-            padding: 0.2rem 0;
             background: transparent;
         }
-        .billing-summary {
-            position: sticky;
-            top: 88px;
-        }
-        .billing-summary h2 {
-            font-size: 1.15rem;
-            color: var(--dark-text);
-            margin-bottom: 0.9rem;
-        }
-        .selected-lines {
-            max-height: 180px;
-            overflow: auto;
-            margin-bottom: 0.9rem;
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
-            padding: 0.55rem 0.7rem;
-            background: var(--bg-dark);
-        }
-        .selected-lines.empty {
-            color: var(--text-tertiary);
-            font-size: 0.9rem;
-        }
-        .selected-line {
-            display: flex;
-            justify-content: space-between;
-            gap: 0.75rem;
-            font-size: 0.85rem;
-            padding: 0.3rem 0;
-            color: var(--text-secondary);
-        }
-        .selected-line span:last-child {
-            white-space: nowrap;
-            font-weight: 600;
-            color: var(--dark-text);
-        }
-        .totals {
+        .form-grid {
             display: grid;
-            gap: 0.45rem;
-            margin-bottom: 1rem;
-            padding-bottom: 0.9rem;
-            border-bottom: 1px solid var(--border-color);
+            grid-template-columns: 1fr 1fr;
+            gap: 0.7rem;
         }
-        .totals-row {
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.95rem;
-            color: var(--text-secondary);
-        }
-        .totals-row.final {
-            font-size: 1.1rem;
-            font-weight: 700;
-            color: var(--dark-text);
-            margin-top: 0.2rem;
-        }
-        .billing-form .form-group {
-            margin-bottom: 0.8rem;
-        }
-        .billing-form label {
-            display: block;
-            font-size: 0.85rem;
-            margin-bottom: 0.35rem;
-            color: var(--dark-text);
+        .form-group { display: flex; flex-direction: column; gap: 0.3rem; }
+        .form-group.full { grid-column: 1 / -1; }
+        .form-group label {
+            font-size: 0.82rem;
             font-weight: 600;
+            color: var(--dark-text);
         }
-        .billing-form input {
-            width: 100%;
-            padding: 0.7rem 0.8rem;
+        .form-group input {
+            padding: 0.65rem 0.75rem;
             border: 1px solid var(--border-color);
             border-radius: 8px;
-            font-size: 0.95rem;
+            font-size: 0.92rem;
             background: #fff;
         }
-        .billing-form input:focus {
+        .form-group input:focus {
             outline: none;
             border-color: var(--primary-color);
         }
-        .place-order-btn {
-            width: 100%;
-            margin-top: 0.35rem;
-            padding: 0.85rem 1rem;
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.55rem;
+            margin-top: 0.9rem;
+        }
+        .actions button {
             border: none;
             border-radius: 8px;
+            padding: 0.7rem 0.95rem;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 0.92rem;
+        }
+        .btn-primary {
             background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
             color: #fff;
-            font-weight: 700;
-            font-size: 1rem;
-            cursor: pointer;
         }
-        .place-order-btn:disabled {
+        .btn-secondary {
+            background: var(--bg-dark);
+            color: var(--dark-text);
+            border: 1px solid var(--border-color) !important;
+        }
+        .btn-primary:disabled,
+        .btn-secondary:disabled {
             opacity: 0.5;
             cursor: not-allowed;
         }
-        .billing-msg {
-            display: none;
-            margin-top: 0.75rem;
-            padding: 0.7rem 0.8rem;
-            border-radius: 8px;
-            font-size: 0.9rem;
+        .hint {
+            margin-top: 0.65rem;
+            font-size: 0.82rem;
+            color: var(--text-tertiary);
         }
-        .billing-msg.show {
+        .empty-state, .loading-state {
+            padding: 1.6rem 1rem;
+            text-align: center;
+            color: var(--text-tertiary);
+        }
+
+        /* ===== Invoice sheet (matches Airpay template) ===== */
+        .invoice-wrap {
+            margin-top: 1.1rem;
+        }
+        .invoice-sheet {
+            background: #fff;
+            color: var(--inv-ink);
+            border: 1px solid #d9d9d9;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 28px 30px 18px;
+            font-family: Arial, Helvetica, sans-serif;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+        }
+        .inv-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 1rem;
+            margin-bottom: 8px;
+        }
+        .inv-title {
+            font-size: 42px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            line-height: 1;
+            margin: 0;
+        }
+        .inv-meta {
+            margin-top: 10px;
+            font-size: 14px;
+            line-height: 1.45;
+        }
+        .inv-meta strong { font-weight: 700; }
+        .inv-brand {
+            text-align: right;
+        }
+        .inv-gstin {
+            font-size: 13px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        .inv-logo {
+            width: 210px;
+            max-width: 100%;
+            height: auto;
             display: block;
+            margin-left: auto;
         }
-        .billing-msg.error {
-            background: rgba(239, 68, 68, 0.1);
-            color: #b91c1c;
-            border: 1px solid rgba(239, 68, 68, 0.25);
+        .inv-parties {
+            display: grid;
+            grid-template-columns: 1.15fr 0.95fr;
+            gap: 1.25rem;
+            margin: 18px 0 16px;
+            font-size: 13.5px;
+            line-height: 1.45;
         }
-        .billing-msg.success {
-            background: rgba(34, 197, 94, 0.12);
-            color: #15803d;
-            border: 1px solid rgba(34, 197, 94, 0.25);
+        .inv-company {
+            font-weight: 700;
+            margin-bottom: 4px;
         }
-        .billing-msg.info {
-            background: rgba(249, 115, 22, 0.1);
-            color: #c2410c;
-            border: 1px solid rgba(249, 115, 22, 0.25);
+        .inv-billto-title {
+            font-weight: 800;
+            margin-bottom: 4px;
         }
-        .receipt-box {
-            display: none;
-            margin-top: 0.9rem;
-            padding: 0.8rem;
-            border-radius: 8px;
-            background: var(--bg-dark);
-            border: 1px solid var(--border-color);
-            font-size: 0.88rem;
+        .inv-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13.5px;
+            margin-top: 6px;
         }
-        .receipt-box.show {
-            display: block;
-        }
-        .invoice-box {
-            margin-top: 0.85rem;
-            padding: 0.85rem;
-            border: 1px dashed var(--border-color);
-            border-radius: 10px;
+        .inv-table th {
+            text-align: left;
+            border-top: 2px solid var(--inv-line);
+            border-bottom: 2px solid var(--inv-line);
+            padding: 8px 6px;
+            font-weight: 700;
             background: #fff;
         }
-        .invoice-box h3 {
-            font-size: 0.95rem;
-            color: var(--dark-text);
-            margin-bottom: 0.55rem;
+        .inv-table th.num,
+        .inv-table td.num {
+            text-align: right;
+            white-space: nowrap;
         }
-        .invoice-box .invoice-meta {
-            font-size: 0.8rem;
-            color: var(--text-tertiary);
-            margin-bottom: 0.55rem;
+        .inv-table th.qty,
+        .inv-table td.qty {
+            text-align: center;
+            width: 56px;
         }
-        .invoice-actions {
+        .inv-table td {
+            padding: 10px 6px;
+            vertical-align: top;
+            border-bottom: 1px solid #e5e5e5;
+        }
+        .inv-table tr.gst-row td,
+        .inv-table tr.total-row td {
+            border-bottom: none;
+            padding-top: 12px;
+        }
+        .inv-table tr.total-row td {
+            border-top: 2px solid var(--inv-line);
+            font-weight: 800;
+            font-size: 15px;
+            padding-top: 12px;
+            padding-bottom: 12px;
+        }
+        .inv-footer {
             display: flex;
-            gap: 0.5rem;
-            margin-top: 0.7rem;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: 1rem;
+            margin-top: 34px;
+            min-height: 110px;
         }
-        .invoice-actions button {
-            border: 1px solid var(--border-color);
-            background: var(--bg-dark);
-            border-radius: 8px;
-            padding: 0.45rem 0.7rem;
-            cursor: pointer;
-            font-size: 0.85rem;
+        .inv-notes {
+            font-size: 12px;
+            color: var(--inv-muted);
+            max-width: 55%;
         }
+        .inv-sign {
+            text-align: center;
+            min-width: 220px;
+        }
+        .inv-sign-box {
+            border: 2px solid #111;
+            border-radius: 4px;
+            padding: 10px 12px 8px;
+            min-height: 78px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            background:
+                radial-gradient(circle at 30% 40%, rgba(180,0,0,0.08), transparent 55%),
+                #fff;
+        }
+        .inv-sign-name {
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.2px;
+            margin-bottom: 2px;
+        }
+        .inv-sign-role {
+            font-size: 12px;
+            font-weight: 700;
+            color: #8b0000;
+            border: 1.5px solid #8b0000;
+            border-radius: 999px;
+            padding: 1px 10px;
+            transform: rotate(-6deg);
+            margin-top: 6px;
+        }
+        .inv-bottom-bar {
+            height: 10px;
+            background: #111;
+            margin: 18px -30px -18px;
+        }
+        .invoice-placeholder {
+            text-align: center;
+            color: var(--text-tertiary);
+            padding: 2rem 1rem;
+            border: 1px dashed var(--border-color);
+            border-radius: 12px;
+            background: #fff;
+        }
+
+        @media (max-width: 980px) {
+            .billing-layout { grid-template-columns: 1fr; }
+            .form-grid { grid-template-columns: 1fr; }
+            .inv-parties { grid-template-columns: 1fr; }
+            .inv-top { flex-direction: column; }
+            .inv-brand { text-align: left; }
+            .inv-logo { margin-left: 0; }
+        }
+
         @media print {
-            body * { visibility: hidden; }
-            #invoicePrintArea, #invoicePrintArea * { visibility: visible; }
-            #invoicePrintArea {
+            body * { visibility: hidden !important; }
+            .invoice-wrap, .invoice-wrap * { visibility: visible !important; }
+            .invoice-wrap {
                 position: absolute;
                 left: 0;
                 top: 0;
                 width: 100%;
-                padding: 1.5rem;
+                margin: 0;
+                padding: 0;
             }
-        }
-        .empty-state, .loading-state {
-            padding: 2rem 1rem;
-            text-align: center;
-            color: var(--text-tertiary);
-        }
-        @media (max-width: 900px) {
-            .billing-layout {
-                grid-template-columns: 1fr;
+            .invoice-sheet {
+                box-shadow: none;
+                border: none;
+                max-width: none;
+                width: 100%;
+                padding: 18mm 16mm 10mm;
             }
-            .billing-summary {
-                position: static;
-            }
-            .product-list {
-                max-height: 55vh;
-            }
+            .navbar, .billing-page > .container > .billing-header,
+            .billing-layout, .hint { display: none !important; }
+            .inv-bottom-bar { margin-left: -16mm; margin-right: -16mm; margin-bottom: -10mm; }
         }
     </style>
 </head>
@@ -345,7 +396,7 @@
                 <ul class="nav-links">
                     <li><a href="/">Home</a></li>
                     <li><a href="/#courses">Courses</a></li>
-                    <li><a href="/billing_system" class="active">Billing</a></li>
+                    <li><a href="/billing_system" class="active">Invoice</a></li>
                     <li><a href="/contact">Contact</a></li>
                 </ul>
             </div>
@@ -355,119 +406,123 @@
     <main class="billing-page">
         <div class="container">
             <header class="billing-header">
-                <h1>Quick Billing System</h1>
-                <p>Select multiple courses and place an order. Catalog prices are final (GST-inclusive). Invoice shows Taxable Value, CGST 9% and SGST 9%.</p>
+                <h1>Invoice Generator</h1>
+                <p>Select courses, fill invoice details (number, date, UTR), and generate a printable tax invoice. This page does not place payment orders.</p>
             </header>
 
             <div class="billing-layout">
-                <section class="billing-panel" aria-label="Product catalog">
-                    <div class="billing-toolbar">
-                        <input
-                            id="productSearch"
-                            class="billing-search"
-                            type="search"
-                            placeholder="Search courses by name or category..."
-                            autocomplete="off"
-                        >
-                        <span class="billing-meta" id="productCount">Loading…</span>
+                <section class="panel" aria-label="Product catalog">
+                    <h2>Products</h2>
+                    <div class="toolbar">
+                        <input id="productSearch" class="billing-search" type="search" placeholder="Search courses..." autocomplete="off">
+                        <span class="meta" id="productCount">Loading…</span>
                     </div>
                     <div class="product-list" id="productList">
                         <div class="loading-state">Loading products…</div>
                     </div>
                 </section>
 
-                <aside class="billing-panel billing-summary" aria-label="Billing summary">
-                    <h2>Billing Summary</h2>
-                    <div id="selectedLines" class="selected-lines empty">No products selected.</div>
-
-                    <div class="totals">
-                        <div class="totals-row">
-                            <span>Taxable Value</span>
-                            <span id="taxableAmount">₹0.00</span>
-                        </div>
-                        <div class="totals-row">
-                            <span>CGST (9%)</span>
-                            <span id="cgstAmount">₹0.00</span>
-                        </div>
-                        <div class="totals-row">
-                            <span>SGST (9%)</span>
-                            <span id="sgstAmount">₹0.00</span>
-                        </div>
-                        <div class="totals-row">
-                            <span>Total GST (18%)</span>
-                            <span id="gstAmount">₹0.00</span>
-                        </div>
-                        <div class="totals-row final">
-                            <span>Final Payable</span>
-                            <span id="finalAmount">₹0.00</span>
-                        </div>
-                    </div>
-
-                    <div class="invoice-box" id="invoiceBox">
-                        <div id="invoicePrintArea">
-                            <h3>Tax Invoice Preview</h3>
-                            <div class="invoice-meta" id="invoiceMeta">Select products to generate invoice.</div>
-                            <div id="invoiceBody"></div>
-                        </div>
-                        <div class="invoice-actions">
-                            <button type="button" id="printInvoiceBtn">Print Invoice</button>
-                        </div>
-                    </div>
-
-                    <form class="billing-form" id="billingForm" novalidate>
+                <aside class="panel" aria-label="Invoice details">
+                    <h2>Invoice Details</h2>
+                    <div class="form-grid">
                         <div class="form-group">
-                            <label for="customerName">Name *</label>
-                            <input id="customerName" name="name" type="text" required autocomplete="name" placeholder="Customer full name">
+                            <label for="invoiceNumber">Invoice Number *</label>
+                            <input id="invoiceNumber" type="text" placeholder="#00782901" autocomplete="off">
+                        </div>
+                        <div class="form-group">
+                            <label for="invoiceDate">Invoice Date *</label>
+                            <input id="invoiceDate" type="date">
+                        </div>
+                        <div class="form-group full">
+                            <label for="customerName">Bill To (Name) *</label>
+                            <input id="customerName" type="text" placeholder="Customer name" autocomplete="name">
                         </div>
                         <div class="form-group">
                             <label for="customerEmail">Email *</label>
-                            <input id="customerEmail" name="email" type="email" required autocomplete="email" placeholder="name@example.com">
+                            <input id="customerEmail" type="email" placeholder="name@example.com" autocomplete="email">
                         </div>
                         <div class="form-group">
-                            <label for="customerPhone">Phone *</label>
-                            <input id="customerPhone" name="phone" type="tel" required autocomplete="tel" placeholder="10-digit mobile">
+                            <label for="customerPhone">Number *</label>
+                            <input id="customerPhone" type="tel" placeholder="10-digit mobile" autocomplete="tel">
                         </div>
-                        <button type="submit" class="place-order-btn" id="placeOrderBtn" disabled>Place Order</button>
-                    </form>
+                        <div class="form-group full">
+                            <label for="utrNumber">UTR NO *</label>
+                            <input id="utrNumber" type="text" placeholder="UTR / transaction reference" autocomplete="off">
+                        </div>
+                    </div>
 
-                    <div id="billingMsg" class="billing-msg" role="status"></div>
-                    <div id="receiptBox" class="receipt-box" aria-live="polite"></div>
+                    <div class="actions">
+                        <button type="button" class="btn-primary" id="generateBtn" disabled>Generate Invoice</button>
+                        <button type="button" class="btn-secondary" id="printBtn" disabled>Print / Save PDF</button>
+                        <button type="button" class="btn-secondary" id="resetBtn">Reset</button>
+                    </div>
+                    <p class="hint">Catalog prices are final (GST-inclusive). Invoice shows taxable value + Gst 18% like the Airpay template.</p>
                 </aside>
+            </div>
+
+            <div class="invoice-wrap" id="invoiceWrap">
+                <div class="invoice-placeholder" id="invoicePlaceholder">
+                    Select products and fill invoice details, then click <strong>Generate Invoice</strong>.
+                </div>
+                <div class="invoice-sheet" id="invoiceSheet" hidden></div>
             </div>
         </div>
     </main>
 
-    <script src="config.js"></script>
     <script>
 (function () {
-    var GST_RATE = 0.18;
     var MAX_QTY = 99;
+    var COMPANY = {
+        gstin: '09AAJCE7070N1Z0',
+        name: 'EDCEPTA EDUCATION PVT LTD',
+        legalName: 'EDCEPTA EDUCATION PRIVATE LIMITED',
+        addressLines: [
+            'T-3, B-812, NX ONE,',
+            'TECHZONE IV, Greater Noida',
+            'West, Noida, Gautambuddha',
+            'Nagar, Uttar Pradesh - 201301.'
+        ],
+        email: 'info@edceptaeducation.com',
+        phone: '8796048028',
+        logo: 'images/edcepta-logo.png'
+    };
+
     var products = [];
-    var selection = {}; // id -> quantity
+    var selection = {};
+    var generated = false;
 
     var productListEl = document.getElementById('productList');
     var productCountEl = document.getElementById('productCount');
     var searchEl = document.getElementById('productSearch');
-    var selectedLinesEl = document.getElementById('selectedLines');
-    var taxableEl = document.getElementById('taxableAmount');
-    var cgstEl = document.getElementById('cgstAmount');
-    var sgstEl = document.getElementById('sgstAmount');
-    var gstEl = document.getElementById('gstAmount');
-    var finalEl = document.getElementById('finalAmount');
-    var placeOrderBtn = document.getElementById('placeOrderBtn');
-    var billingForm = document.getElementById('billingForm');
-    var billingMsg = document.getElementById('billingMsg');
-    var receiptBox = document.getElementById('receiptBox');
-    var invoiceMetaEl = document.getElementById('invoiceMeta');
-    var invoiceBodyEl = document.getElementById('invoiceBody');
-    var printInvoiceBtn = document.getElementById('printInvoiceBtn');
+    var invoiceNumberEl = document.getElementById('invoiceNumber');
+    var invoiceDateEl = document.getElementById('invoiceDate');
     var nameEl = document.getElementById('customerName');
     var emailEl = document.getElementById('customerEmail');
     var phoneEl = document.getElementById('customerPhone');
+    var utrEl = document.getElementById('utrNumber');
+    var generateBtn = document.getElementById('generateBtn');
+    var printBtn = document.getElementById('printBtn');
+    var resetBtn = document.getElementById('resetBtn');
+    var invoiceSheet = document.getElementById('invoiceSheet');
+    var invoicePlaceholder = document.getElementById('invoicePlaceholder');
 
-    function money(n) {
-        var v = Number(n) || 0;
-        return '₹' + v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    function todayInputValue() {
+        var d = new Date();
+        var m = String(d.getMonth() + 1).padStart(2, '0');
+        var day = String(d.getDate()).padStart(2, '0');
+        return d.getFullYear() + '-' + m + '-' + day;
+    }
+
+    function formatDisplayDate(iso) {
+        if (!iso) return '';
+        var parts = String(iso).split('-');
+        if (parts.length !== 3) return iso;
+        return parts[2] + '/' + parts[1] + '/' + parts[0];
+    }
+
+    function moneyPlain(n) {
+        var v = Math.round(Number(n) || 0);
+        return v.toLocaleString('en-IN');
     }
 
     function escapeHtml(str) {
@@ -478,21 +533,9 @@
             .replace(/"/g, '&quot;');
     }
 
-    function showMsg(text, type) {
-        billingMsg.textContent = text || '';
-        billingMsg.className = 'billing-msg show ' + (type || 'info');
-    }
-
-    function hideMsg() {
-        billingMsg.className = 'billing-msg';
-        billingMsg.textContent = '';
-    }
-
     function normalizePhone10(value) {
         var digits = String(value || '').replace(/\D+/g, '');
-        if (digits.length > 10 && digits.indexOf('91') === 0) {
-            digits = digits.slice(-10);
-        }
+        if (digits.length > 10 && digits.indexOf('91') === 0) digits = digits.slice(-10);
         return digits;
     }
 
@@ -508,7 +551,7 @@
                 items.push({
                     id: p.id,
                     title: p.title,
-                    price: Number(p.price) || 0,
+                    price: Math.round(Number(p.price) || 0),
                     quantity: qty
                 });
             }
@@ -516,109 +559,73 @@
         return items;
     }
 
-    function computeTotals(items) {
+    /** Inclusive catalog total → taxable + GST 18% (whole rupees, Airpay style). */
+    function computeInvoice(items) {
+        var lines = [];
         var finalPayable = 0;
         items.forEach(function (item) {
-            finalPayable += (Number(item.price) || 0) * (Number(item.quantity) || 0);
+            var unit = Math.round(Number(item.price) || 0);
+            var qty = Math.max(1, Math.floor(Number(item.quantity) || 0));
+            var lineFinal = unit * qty;
+            finalPayable += lineFinal;
+            var unitGst = Math.round(unit * 18 / 118);
+            var unitTaxable = unit - unitGst;
+            lines.push({
+                title: item.title,
+                unitTaxable: unitTaxable,
+                quantity: qty,
+                amount: unitTaxable * qty,
+                lineFinal: lineFinal
+            });
         });
-        finalPayable = Math.round(finalPayable * 100) / 100;
-        // Catalog prices are GST-inclusive: extract tax via amount * 18/118
-        var gstAmount = Math.round((finalPayable * 18) / 118 * 100) / 100;
-        var taxableValue = Math.round((finalPayable - gstAmount) * 100) / 100;
-        var cgst = Math.round((gstAmount / 2) * 100) / 100;
-        var sgst = Math.round((gstAmount - cgst) * 100) / 100;
+
+        var gstAmount = Math.round(finalPayable * 18 / 118);
+        var taxableValue = finalPayable - gstAmount;
+
+        // Keep line taxable totals balanced with extracted taxable value
+        var lineTaxableSum = lines.reduce(function (s, l) { return s + l.amount; }, 0);
+        if (lines.length && lineTaxableSum !== taxableValue) {
+            lines[lines.length - 1].amount += (taxableValue - lineTaxableSum);
+        }
+
         return {
+            lines: lines,
             taxableValue: taxableValue,
-            subtotal: taxableValue,
             gstAmount: gstAmount,
-            cgst: cgst,
-            sgst: sgst,
-            gstRate: GST_RATE,
-            finalPayable: finalPayable,
-            amount: Math.round(finalPayable)
+            finalPayable: finalPayable
         };
     }
 
-    function canSubmit() {
+    function canGenerate() {
         var items = getSelectedItems();
-        var nameOk = nameEl.value.trim().length > 1;
-        var emailOk = isValidEmail(emailEl.value);
-        var phoneOk = normalizePhone10(phoneEl.value).length === 10;
-        return items.length > 0 && nameOk && emailOk && phoneOk;
+        return (
+            items.length > 0 &&
+            invoiceNumberEl.value.trim().length > 0 &&
+            !!invoiceDateEl.value &&
+            nameEl.value.trim().length > 1 &&
+            isValidEmail(emailEl.value) &&
+            normalizePhone10(phoneEl.value).length === 10 &&
+            utrEl.value.trim().length > 0
+        );
     }
 
-    function updateSubmitState() {
-        placeOrderBtn.disabled = !canSubmit();
-    }
-
-    function renderInvoice(items, totals) {
-        if (!items.length) {
-            invoiceMetaEl.textContent = 'Select products to generate invoice.';
-            invoiceBodyEl.innerHTML = '';
-            return;
-        }
-
-        var customerBits = [];
-        if (nameEl.value.trim()) customerBits.push(escapeHtml(nameEl.value.trim()));
-        if (emailEl.value.trim()) customerBits.push(escapeHtml(emailEl.value.trim()));
-        if (phoneEl.value.trim()) customerBits.push(escapeHtml(normalizePhone10(phoneEl.value) || phoneEl.value.trim()));
-
-        invoiceMetaEl.textContent = customerBits.length
-            ? ('Bill To: ' + customerBits.join(' · '))
-            : 'Bill To: (enter Name / Email / Phone below)';
-
-        invoiceBodyEl.innerHTML =
-            items.map(function (item) {
-                return '<div class="selected-line"><span>' +
-                    escapeHtml(item.title) + ' × ' + item.quantity +
-                    '</span><span>' + money(item.price * item.quantity) + '</span></div>';
-            }).join('') +
-            '<hr style="border:none;border-top:1px solid var(--border-color);margin:0.55rem 0">' +
-            '<div class="selected-line"><span>Taxable Value</span><span>' + money(totals.taxableValue) + '</span></div>' +
-            '<div class="selected-line"><span>CGST (9%)</span><span>' + money(totals.cgst) + '</span></div>' +
-            '<div class="selected-line"><span>SGST (9%)</span><span>' + money(totals.sgst) + '</span></div>' +
-            '<div class="selected-line"><span>Total GST (18%)</span><span>' + money(totals.gstAmount) + '</span></div>' +
-            '<div class="selected-line"><span><strong>Final Payable</strong></span><span><strong>' + money(totals.finalPayable) + '</strong></span></div>';
-    }
-
-    function renderSummary() {
-        var items = getSelectedItems();
-        var totals = computeTotals(items);
-
-        if (!items.length) {
-            selectedLinesEl.className = 'selected-lines empty';
-            selectedLinesEl.textContent = 'No products selected.';
-        } else {
-            selectedLinesEl.className = 'selected-lines';
-            selectedLinesEl.innerHTML = items.map(function (item) {
-                var lineFinal = item.price * item.quantity;
-                return '<div class="selected-line"><span>' +
-                    escapeHtml(item.title) + ' × ' + item.quantity +
-                    '<br><small style="color:var(--text-tertiary)">Incl. GST</small>' +
-                    '</span><span>' + money(lineFinal) + '</span></div>';
-            }).join('');
-        }
-
-        taxableEl.textContent = money(totals.taxableValue);
-        cgstEl.textContent = money(totals.cgst);
-        sgstEl.textContent = money(totals.sgst);
-        gstEl.textContent = money(totals.gstAmount);
-        finalEl.textContent = money(totals.finalPayable);
-        renderInvoice(items, totals);
-        updateSubmitState();
+    function updateButtons() {
+        var ok = canGenerate();
+        generateBtn.disabled = !ok;
+        printBtn.disabled = !(generated && ok);
     }
 
     function setQty(id, qty) {
         qty = Math.floor(Number(qty) || 0);
         if (qty < 0) qty = 0;
         if (qty > MAX_QTY) qty = MAX_QTY;
-        if (qty === 0) {
-            delete selection[id];
-        } else {
-            selection[id] = qty;
-        }
+        if (qty === 0) delete selection[id];
+        else selection[id] = qty;
+        generated = false;
+        invoiceSheet.hidden = true;
+        invoicePlaceholder.hidden = false;
         renderList(searchEl.value);
-        renderSummary();
+        updateButtons();
     }
 
     function filteredProducts(query) {
@@ -636,31 +643,26 @@
     function renderList(query) {
         var list = filteredProducts(query);
         productCountEl.textContent = list.length + ' / ' + products.length + ' courses';
-
         if (!list.length) {
             productListEl.innerHTML = '<div class="empty-state">No courses match your search.</div>';
             return;
         }
-
         productListEl.innerHTML = list.map(function (p) {
             var qty = selection[p.id] || 0;
             var selected = qty > 0;
             return (
                 '<div class="product-row' + (selected ? ' is-selected' : '') + '" data-id="' + escapeHtml(p.id) + '">' +
-                    '<input class="product-check" type="checkbox" ' + (selected ? 'checked' : '') + ' aria-label="Select ' + escapeHtml(p.title) + '">' +
+                    '<input class="product-check" type="checkbox" ' + (selected ? 'checked' : '') + '>' +
                     '<div class="product-info">' +
                         '<h3>' + escapeHtml(p.title) + '</h3>' +
-                        '<div class="meta">' + escapeHtml(p.category || '') + (p.duration ? ' · ' + escapeHtml(p.duration) : '') + '</div>' +
+                        '<div class="sub">' + escapeHtml(p.category || '') + (p.duration ? ' · ' + escapeHtml(p.duration) : '') + '</div>' +
                     '</div>' +
                     '<div class="product-side">' +
-                        '<div class="product-price">' +
-                            '<span class="product-price-final">' + money(p.price) + '</span>' +
-                            '<span class="product-price-base">incl. GST</span>' +
-                        '</div>' +
+                        '<div class="product-price">₹' + moneyPlain(p.price) + '</div>' +
                         '<div class="qty-control">' +
-                            '<button type="button" data-act="dec" aria-label="Decrease quantity">−</button>' +
-                            '<input type="number" min="0" max="' + MAX_QTY + '" value="' + qty + '" aria-label="Quantity">' +
-                            '<button type="button" data-act="inc" aria-label="Increase quantity">+</button>' +
+                            '<button type="button" data-act="dec">−</button>' +
+                            '<input type="number" min="0" max="' + MAX_QTY + '" value="' + qty + '">' +
+                            '<button type="button" data-act="inc">+</button>' +
                         '</div>' +
                     '</div>' +
                 '</div>'
@@ -668,23 +670,120 @@
         }).join('');
     }
 
+    function buildInvoiceHtml(details, inv) {
+        var itemRows = inv.lines.map(function (line) {
+            return (
+                '<tr>' +
+                    '<td>' + escapeHtml(line.title) + '</td>' +
+                    '<td class="num">' + moneyPlain(line.unitTaxable) + '</td>' +
+                    '<td class="qty">' + line.quantity + '</td>' +
+                    '<td class="num">' + moneyPlain(line.amount) + '</td>' +
+                '</tr>'
+            );
+        }).join('');
+
+        return (
+            '<div class="inv-top">' +
+                '<div>' +
+                    '<h1 class="inv-title">INVOICE</h1>' +
+                    '<div class="inv-meta">' +
+                        '<div><strong>Invoice Number:</strong>' + escapeHtml(details.invoiceNumber) + '</div>' +
+                        '<div><strong>Invoice Date:</strong>' + escapeHtml(details.invoiceDate) + '</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="inv-brand">' +
+                    '<div class="inv-gstin">' + escapeHtml(COMPANY.gstin) + '</div>' +
+                    '<img class="inv-logo" src="' + COMPANY.logo + '" alt="Edcepta Education">' +
+                '</div>' +
+            '</div>' +
+            '<div class="inv-parties">' +
+                '<div>' +
+                    '<div class="inv-company">' + escapeHtml(COMPANY.name) + '</div>' +
+                    COMPANY.addressLines.map(function (l) { return escapeHtml(l) + '<br>'; }).join('') +
+                    escapeHtml(COMPANY.email) + '<br>' +
+                    escapeHtml(COMPANY.phone) +
+                '</div>' +
+                '<div>' +
+                    '<div class="inv-billto-title">BILL TO- ' + escapeHtml(details.name) + '</div>' +
+                    escapeHtml(details.email) + '<br>' +
+                    'UTR NO- ' + escapeHtml(details.utr) + '<br>' +
+                    'Number- ' + escapeHtml(details.phone) +
+                '</div>' +
+            '</div>' +
+            '<table class="inv-table">' +
+                '<thead>' +
+                    '<tr>' +
+                        '<th>Item &amp; Description</th>' +
+                        '<th class="num">Unit Price</th>' +
+                        '<th class="qty">Qty</th>' +
+                        '<th class="num">Amount</th>' +
+                    '</tr>' +
+                '</thead>' +
+                '<tbody>' +
+                    itemRows +
+                    '<tr class="gst-row">' +
+                        '<td>Gst 18%</td>' +
+                        '<td class="num">' + moneyPlain(inv.gstAmount) + '</td>' +
+                        '<td class="qty">1</td>' +
+                        '<td class="num">' + moneyPlain(inv.gstAmount) + '</td>' +
+                    '</tr>' +
+                    '<tr class="total-row">' +
+                        '<td>Total</td>' +
+                        '<td class="num">' + moneyPlain(inv.finalPayable) + '</td>' +
+                        '<td class="qty">1</td>' +
+                        '<td class="num">' + moneyPlain(inv.finalPayable) + '</td>' +
+                    '</tr>' +
+                '</tbody>' +
+            '</table>' +
+            '<div class="inv-footer">' +
+                '<div class="inv-notes">NOTES / TERMS:- THIS INVOICE IS SYSTEM GENERATED.</div>' +
+                '<div class="inv-sign">' +
+                    '<div class="inv-sign-box">' +
+                        '<div class="inv-sign-name">' + escapeHtml(COMPANY.legalName) + '</div>' +
+                        '<div class="inv-sign-role">DIRECTOR</div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>' +
+            '<div class="inv-bottom-bar"></div>'
+        );
+    }
+
+    function generateInvoice() {
+        if (!canGenerate()) {
+            updateButtons();
+            return;
+        }
+
+        var items = getSelectedItems();
+        var inv = computeInvoice(items);
+        var details = {
+            invoiceNumber: invoiceNumberEl.value.trim(),
+            invoiceDate: formatDisplayDate(invoiceDateEl.value),
+            name: nameEl.value.trim(),
+            email: emailEl.value.trim(),
+            phone: normalizePhone10(phoneEl.value),
+            utr: utrEl.value.trim()
+        };
+
+        invoiceSheet.innerHTML = buildInvoiceHtml(details, inv);
+        invoiceSheet.hidden = false;
+        invoicePlaceholder.hidden = true;
+        generated = true;
+        updateButtons();
+        invoiceSheet.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
     productListEl.addEventListener('click', function (e) {
         var row = e.target.closest('.product-row');
         if (!row) return;
         var id = row.getAttribute('data-id');
         var qty = selection[id] || 0;
-
         if (e.target.classList.contains('product-check')) {
             setQty(id, e.target.checked ? (qty > 0 ? qty : 1) : 0);
             return;
         }
-        if (e.target.matches('button[data-act="inc"]')) {
-            setQty(id, qty + 1);
-            return;
-        }
-        if (e.target.matches('button[data-act="dec"]')) {
-            setQty(id, qty - 1);
-        }
+        if (e.target.matches('button[data-act="inc"]')) setQty(id, qty + 1);
+        if (e.target.matches('button[data-act="dec"]')) setQty(id, qty - 1);
     });
 
     productListEl.addEventListener('change', function (e) {
@@ -699,15 +798,33 @@
         renderList(searchEl.value);
     });
 
-    [nameEl, emailEl, phoneEl].forEach(function (el) {
+    [invoiceNumberEl, invoiceDateEl, nameEl, emailEl, phoneEl, utrEl].forEach(function (el) {
         el.addEventListener('input', function () {
-            updateSubmitState();
-            renderSummary();
+            generated = false;
+            printBtn.disabled = true;
+            updateButtons();
         });
     });
 
-    printInvoiceBtn.addEventListener('click', function () {
-        window.print();
+    generateBtn.addEventListener('click', generateInvoice);
+    printBtn.addEventListener('click', function () {
+        if (!generated) generateInvoice();
+        if (generated) window.print();
+    });
+    resetBtn.addEventListener('click', function () {
+        selection = {};
+        generated = false;
+        invoiceNumberEl.value = '';
+        invoiceDateEl.value = todayInputValue();
+        nameEl.value = '';
+        emailEl.value = '';
+        phoneEl.value = '';
+        utrEl.value = '';
+        invoiceSheet.hidden = true;
+        invoiceSheet.innerHTML = '';
+        invoicePlaceholder.hidden = false;
+        renderList(searchEl.value);
+        updateButtons();
     });
 
     async function fetchProducts() {
@@ -717,9 +834,7 @@
             try {
                 var res = await fetch(candidates[i], { method: 'GET', headers: { Accept: 'application/json' } });
                 var data = await res.json();
-                if (res.ok && data && data.status && Array.isArray(data.products)) {
-                    return data.products;
-                }
+                if (res.ok && data && data.status && Array.isArray(data.products)) return data.products;
                 if (data && data.message) lastError = data.message;
             } catch (err) {
                 lastError = err.message || lastError;
@@ -728,152 +843,7 @@
         throw new Error(lastError);
     }
 
-    async function postPayment(payload) {
-        var candidates =
-            (typeof CONFIG !== 'undefined' && CONFIG.PAYMENT_API && CONFIG.PAYMENT_API.initiateCandidates)
-                ? CONFIG.PAYMENT_API.initiateCandidates
-                : ['/api/utility/initiate', '/api/utility-initiate.php'];
-        var lastError = 'Payment service unavailable.';
-        for (var i = 0; i < candidates.length; i++) {
-            try {
-                var res = await fetch(candidates[i], {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                var data = null;
-                try { data = await res.json(); } catch (e) { data = null; }
-                if (res.ok && data && data.status && data.checkout_url) {
-                    return data;
-                }
-                if (data && data.message) lastError = data.message;
-                else if (!res.ok) lastError = 'Payment request failed (' + res.status + ').';
-            } catch (err) {
-                lastError = err.message || lastError;
-            }
-        }
-        throw new Error(lastError);
-    }
-
-    function resetSelection() {
-        selection = {};
-        renderList(searchEl.value);
-        renderSummary();
-    }
-
-    billingForm.addEventListener('submit', async function (e) {
-        e.preventDefault();
-        hideMsg();
-        receiptBox.className = 'receipt-box';
-        receiptBox.innerHTML = '';
-
-        var items = getSelectedItems();
-        if (!items.length) {
-            showMsg('Select at least one product.', 'error');
-            return;
-        }
-
-        var name = nameEl.value.trim();
-        var email = emailEl.value.trim();
-        var phone = normalizePhone10(phoneEl.value);
-
-        if (name.length < 2) {
-            showMsg('Please enter a valid name.', 'error');
-            return;
-        }
-        if (!isValidEmail(email)) {
-            showMsg('Please enter a valid email.', 'error');
-            return;
-        }
-        if (phone.length !== 10) {
-            showMsg('Please enter a valid 10-digit mobile number.', 'error');
-            return;
-        }
-
-        if (typeof CONFIG !== 'undefined' && CONFIG.PAYMENTS_ENABLED === false) {
-            showMsg('Payment is not available right now.', 'error');
-            return;
-        }
-
-        var totals = computeTotals(items);
-        if (totals.amount < 100) {
-            showMsg('Minimum payable amount is ₹100.', 'error');
-            return;
-        }
-        if (totals.amount > 100000) {
-            showMsg('Maximum payable amount per transaction is ₹1,00,000. Reduce items or quantities.', 'error');
-            return;
-        }
-
-        var originalText = placeOrderBtn.textContent;
-        placeOrderBtn.disabled = true;
-        placeOrderBtn.textContent = 'Redirecting to payment…';
-
-        try {
-            var result = await postPayment({
-                source: 'billing_system',
-                amount: totals.amount,
-                name: name,
-                email: email,
-                mobile: phone,
-                items: items.map(function (item) {
-                    return {
-                        id: item.id,
-                        quantity: item.quantity,
-                        title: item.title,
-                        price: item.price
-                    };
-                }),
-                taxableValue: totals.taxableValue,
-                subtotal: totals.subtotal,
-                gstAmount: totals.gstAmount,
-                cgst: totals.cgst,
-                sgst: totals.sgst,
-                finalPayable: totals.finalPayable
-            });
-
-            var inv = {
-                orderid: result.orderid,
-                name: name,
-                email: email,
-                phone: phone,
-                items: items,
-                taxableValue: result.taxableValue != null ? result.taxableValue : totals.taxableValue,
-                subtotal: result.subtotal != null ? result.subtotal : totals.subtotal,
-                gstAmount: result.gstAmount != null ? result.gstAmount : totals.gstAmount,
-                cgst: result.cgst != null ? result.cgst : totals.cgst,
-                sgst: result.sgst != null ? result.sgst : totals.sgst,
-                finalPayable: result.finalPayable != null ? result.finalPayable : totals.finalPayable,
-                amount: result.amount || totals.amount,
-                source: 'billing_system',
-                createdAt: new Date().toISOString()
-            };
-
-            if (result.orderid) {
-                localStorage.setItem('pendingPaymentOrderId', result.orderid);
-                localStorage.setItem('billingSystemLastOrder', JSON.stringify(inv));
-            }
-
-            receiptBox.className = 'receipt-box show';
-            receiptBox.innerHTML =
-                '<strong>Tax Invoice / Order ready</strong><br>' +
-                'Order ID: ' + escapeHtml(result.orderid || '') + '<br>' +
-                'Taxable Value: ' + money(inv.taxableValue) + '<br>' +
-                'CGST (9%): ' + money(inv.cgst) + '<br>' +
-                'SGST (9%): ' + money(inv.sgst) + '<br>' +
-                'Total GST: ' + money(inv.gstAmount) + '<br>' +
-                'Final Payable: ' + money(inv.finalPayable) + '<br>' +
-                'Redirecting to payment…';
-
-            showMsg('Order created. Opening payment page…', 'success');
-            resetSelection();
-            window.location.href = result.checkout_url;
-        } catch (err) {
-            showMsg((err && err.message) ? err.message : 'Unable to place order. Please try again.', 'error');
-            placeOrderBtn.textContent = originalText;
-            updateSubmitState();
-        }
-    });
+    invoiceDateEl.value = todayInputValue();
 
     fetchProducts()
         .then(function (list) {
@@ -883,18 +853,15 @@
                     title: p.title || '',
                     category: p.category || '',
                     duration: p.duration || '',
-                    price: Number(p.price) || 0,
-                    description: p.description || '',
-                    image: p.image || ''
+                    price: Math.round(Number(p.price) || 0)
                 };
             });
             renderList('');
-            renderSummary();
+            updateButtons();
         })
         .catch(function (err) {
             productListEl.innerHTML = '<div class="empty-state">' + escapeHtml(err.message || 'Failed to load products.') + '</div>';
             productCountEl.textContent = '0 courses';
-            showMsg(err.message || 'Failed to load products.', 'error');
         });
 })();
     </script>
