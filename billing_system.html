@@ -510,7 +510,8 @@
         </div>
     </main>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script>
 (function () {
     var MAX_QTY = 99;
@@ -807,8 +808,8 @@
         );
     }
 
-    function waitForIframeImages(doc) {
-        var imgs = Array.prototype.slice.call(doc.images || []);
+    function waitForElementImages(root) {
+        var imgs = Array.prototype.slice.call(root.querySelectorAll('img'));
         if (!imgs.length) return Promise.resolve();
         return Promise.all(imgs.map(function (img) {
             if (img.complete && img.naturalWidth > 0) return Promise.resolve();
@@ -817,6 +818,12 @@
                 img.onerror = function () { resolve(); };
             });
         }));
+    }
+
+    function getJsPdfConstructor() {
+        if (window.jspdf && typeof window.jspdf.jsPDF === 'function') return window.jspdf.jsPDF;
+        if (typeof window.jsPDF === 'function') return window.jsPDF;
+        return null;
     }
 
     async function downloadInvoicePdf() {
@@ -830,14 +837,14 @@
         }
 
         var html2canvasFn = window.html2canvas;
-        var JsPDF = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : (window.jsPDF || null);
-        if (typeof html2canvasFn !== 'function' || typeof JsPDF !== 'function') {
-            showError('Download library failed to load. Use Print and choose Save as PDF.');
+        var JsPDF = getJsPdfConstructor();
+        if (typeof html2canvasFn !== 'function' || !JsPDF) {
+            showError('PDF library not loaded yet. Wait 2 seconds and try again, or use Print.');
             return;
         }
 
         var filename = 'Invoice_' + safeFileName(lastInvoiceData.details.invoiceNumber) + '.pdf';
-        var iframe = null;
+        var host = null;
 
         downloading = true;
         if (downloadBtnBottom) {
@@ -848,27 +855,29 @@
 
         try {
             var assets = await loadInvoiceAssets();
-            var html = buildInvoiceHtmlPdf(lastInvoiceData.details, lastInvoiceData.inv, assets);
+            host = document.createElement('div');
+            host.id = 'invoice-pdf-host';
+            // Keep on-screen (tiny opacity) so browsers don't skip paint
+            host.style.cssText = [
+                'position:fixed',
+                'left:0',
+                'top:0',
+                'width:820px',
+                'max-height:95vh',
+                'overflow:auto',
+                'background:#ffffff',
+                'z-index:2147483646',
+                'opacity:0.01',
+                'pointer-events:none'
+            ].join(';');
+            host.innerHTML = buildInvoiceHtmlPdf(lastInvoiceData.details, lastInvoiceData.inv, assets);
+            document.body.appendChild(host);
 
-            iframe = document.createElement('iframe');
-            iframe.setAttribute('aria-hidden', 'true');
-            iframe.style.cssText = 'position:fixed;left:-12000px;top:0;width:900px;height:1400px;border:0;opacity:1;background:#fff;';
-            document.body.appendChild(iframe);
-
-            var doc = iframe.contentDocument || iframe.contentWindow.document;
-            doc.open();
-            doc.write(
-                '<!DOCTYPE html><html><head><meta charset="utf-8">' +
-                '<style>*{box-sizing:border-box;} html,body{margin:0;padding:0;background:#ffffff;}</style>' +
-                '</head><body>' + html + '</body></html>'
-            );
-            doc.close();
-
-            await waitForIframeImages(doc);
-            await new Promise(function (r) { setTimeout(r, 150); });
-
-            var root = doc.getElementById('invoicePdfRoot');
+            var root = host.querySelector('#invoicePdfRoot');
             if (!root) throw new Error('PDF root missing');
+
+            await waitForElementImages(root);
+            await new Promise(function (r) { setTimeout(r, 200); });
 
             var canvas = await html2canvasFn(root, {
                 scale: 2,
@@ -876,11 +885,19 @@
                 allowTaint: false,
                 backgroundColor: '#ffffff',
                 logging: false,
-                imageTimeout: 15000,
-                removeContainer: true
+                imageTimeout: 20000,
+                foreignObjectRendering: false
             });
 
+            if (!canvas || !canvas.width || !canvas.height) {
+                throw new Error('Canvas capture failed');
+            }
+
             var imgData = canvas.toDataURL('image/jpeg', 0.98);
+            if (!imgData || imgData.length < 1000) {
+                throw new Error('Empty PDF image');
+            }
+
             var pdf = new JsPDF('p', 'mm', 'a4');
             var pageW = pdf.internal.pageSize.getWidth();
             var pageH = pdf.internal.pageSize.getHeight();
@@ -893,16 +910,14 @@
                 imgH = maxH;
                 imgW = (canvas.width * imgH) / canvas.height;
             }
-            var x = (pageW - imgW) / 2;
-            var y = margin;
-            pdf.addImage(imgData, 'JPEG', x, y, imgW, imgH);
+            pdf.addImage(imgData, 'JPEG', (pageW - imgW) / 2, margin, imgW, imgH);
             pdf.save(filename);
             showSuccess('Invoice downloaded: ' + filename);
         } catch (err) {
-            console.error(err);
-            showError('Download failed. Try Print and choose Save as PDF.');
+            console.error('Invoice download error:', err);
+            showError('Download failed: ' + ((err && err.message) ? err.message : 'unknown error') + '. You can use Print instead.');
         } finally {
-            if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
+            if (host && host.parentNode) host.parentNode.removeChild(host);
             downloading = false;
             if (downloadBtnBottom) {
                 downloadBtnBottom.textContent = 'Download Invoice PDF';
@@ -1073,6 +1088,8 @@
         lastInvoiceData = { details: details, inv: inv };
         showSuccess('Invoice generated. You can Download Invoice PDF now.');
         updateButtons();
+        // Preload logo/signature for faster reliable PDF download
+        loadInvoiceAssets().catch(function () {});
         invoiceSheet.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return true;
     }
