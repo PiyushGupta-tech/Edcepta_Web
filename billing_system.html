@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Invoice Generator | EDCEPTA EDUCATION</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
     <link rel="stylesheet" href="styles.css?v=87">
     <style>
         :root {
@@ -319,25 +321,41 @@
             justify-content: space-between;
             align-items: flex-end;
             gap: 1rem;
-            margin-top: 34px;
-            min-height: 110px;
+            margin-top: 40px;
+            min-height: 170px;
+            overflow: visible;
         }
         .inv-notes {
             font-size: 12px;
             color: var(--inv-muted);
-            max-width: 55%;
+            max-width: 48%;
+            padding-bottom: 8px;
         }
         .inv-sign {
             text-align: right;
-            min-width: 240px;
+            min-width: 280px;
+            overflow: visible;
+            flex: 0 0 auto;
         }
         .inv-sign-img {
             display: block;
-            width: 230px;
+            width: 280px;
             max-width: 100%;
             height: auto;
+            max-height: none;
             margin-left: auto;
             object-fit: contain;
+            object-position: right bottom;
+            overflow: visible;
+        }
+        /* Remove any leftover clipped stamp box from older cached markup */
+        .inv-sign-box {
+            border: none !important;
+            min-height: 0 !important;
+            height: auto !important;
+            overflow: visible !important;
+            padding: 0 !important;
+            background: transparent !important;
         }
         .inv-bottom-bar {
             height: 10px;
@@ -488,7 +506,7 @@
         email: 'info@edceptaeducation.com',
         phone: '8796048028',
         logo: 'images/edcepta-logo.png',
-        signature: 'images/director-signature.png'
+        signature: 'images/director-signature-v4.png'
     };
 
     var products = [];
@@ -764,7 +782,7 @@
             '<div class="inv-footer">' +
                 '<div class="inv-notes">NOTES / TERMS:- THIS INVOICE IS SYSTEM GENERATED.</div>' +
                 '<div class="inv-sign">' +
-                    '<img class="inv-sign-img" src="' + COMPANY.signature + '" alt="Director signature - EDCEPTA EDUCATION PRIVATE LIMITED">' +
+                    '<img class="inv-sign-img" src="' + COMPANY.signature + '" alt="Director signature" style="width:280px;height:auto;max-height:none;display:block;overflow:visible;">' +
                 '</div>' +
             '</div>' +
             '<div class="inv-bottom-bar"></div>'
