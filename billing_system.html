@@ -947,24 +947,25 @@
         var q = raw.toLowerCase();
         if (!q) return products.slice();
 
-        // Support price search: 500, 1000, ₹1000, 1,000
+        // Pure number / ₹amount search => exact price only (500 must not match 5000)
         var priceRaw = raw.replace(/[₹,\s]/g, '');
         var isPriceSearch = /^\d+$/.test(priceRaw);
-        var priceNum = isPriceSearch ? Number(priceRaw) : NaN;
+        if (isPriceSearch) {
+            var priceNum = Number(priceRaw);
+            return products.filter(function (p) {
+                return (Number(p.price) || 0) === priceNum;
+            });
+        }
 
         return products.filter(function (p) {
             var title = String(p.title || '').toLowerCase();
             var category = String(p.category || '').toLowerCase();
             var id = String(p.id || '').toLowerCase();
-            var price = Number(p.price) || 0;
-
-            if (title.indexOf(q) !== -1) return true;
-            if (category.indexOf(q) !== -1) return true;
-            if (id.indexOf(q) !== -1) return true;
-            if (isPriceSearch && price === priceNum) return true;
-            // Also match typed digits inside price text (e.g. "3000" finds 3000)
-            if (isPriceSearch && String(price).indexOf(priceRaw) !== -1 && price === priceNum) return true;
-            return false;
+            return (
+                title.indexOf(q) !== -1 ||
+                category.indexOf(q) !== -1 ||
+                id.indexOf(q) !== -1
+            );
         });
     }
 
