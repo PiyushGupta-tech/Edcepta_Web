@@ -723,45 +723,45 @@
         });
     }
 
-    /** Table-only layout (no flex/grid) so html2canvas captures the full invoice. */
+    /** Isolated table layout for PDF — no flex/grid/negative margins. */
     function buildInvoiceHtmlPdf(details, inv, assets) {
         var itemRows = inv.lines.map(function (line) {
             return (
                 '<tr>' +
-                    '<td style="padding:10px 6px;border-bottom:1px solid #e5e5e5;vertical-align:top;">' + escapeHtml(line.title) + '</td>' +
-                    '<td style="padding:10px 6px;border-bottom:1px solid #e5e5e5;text-align:right;white-space:nowrap;">' + moneyPlain(line.unitTaxable) + '</td>' +
-                    '<td style="padding:10px 6px;border-bottom:1px solid #e5e5e5;text-align:center;width:56px;">' + line.quantity + '</td>' +
-                    '<td style="padding:10px 6px;border-bottom:1px solid #e5e5e5;text-align:right;white-space:nowrap;">' + moneyPlain(line.amount) + '</td>' +
+                    '<td style="padding:10px 8px;border-bottom:1px solid #e5e5e5;vertical-align:top;color:#111;">' + escapeHtml(line.title) + '</td>' +
+                    '<td style="padding:10px 8px;border-bottom:1px solid #e5e5e5;text-align:right;white-space:nowrap;color:#111;">' + moneyPlain(line.unitTaxable) + '</td>' +
+                    '<td style="padding:10px 8px;border-bottom:1px solid #e5e5e5;text-align:center;width:56px;color:#111;">' + line.quantity + '</td>' +
+                    '<td style="padding:10px 8px;border-bottom:1px solid #e5e5e5;text-align:right;white-space:nowrap;color:#111;">' + moneyPlain(line.amount) + '</td>' +
                 '</tr>'
             );
         }).join('');
 
         return (
-            '<div id="invoicePdfRoot" style="width:794px;box-sizing:border-box;padding:28px 30px 18px;background:#ffffff;color:#111111;font-family:Arial,Helvetica,sans-serif;">' +
-                '<table style="width:100%;border-collapse:collapse;margin-bottom:8px;">' +
+            '<div id="invoicePdfRoot" style="width:760px;max-width:760px;margin:0;box-sizing:border-box;padding:32px 36px 24px;background:#ffffff;color:#111111;font-family:Arial,Helvetica,sans-serif;overflow:visible;">' +
+                '<table style="width:100%;border-collapse:collapse;margin:0 0 12px 0;table-layout:fixed;">' +
                     '<tr>' +
-                        '<td style="vertical-align:top;width:58%;">' +
-                            '<div style="font-size:42px;font-weight:800;letter-spacing:0.5px;line-height:1;">INVOICE</div>' +
-                            '<div style="margin-top:10px;font-size:14px;line-height:1.45;">' +
-                                '<div><strong>Invoice Number:</strong>' + escapeHtml(details.invoiceNumber) + '</div>' +
-                                '<div><strong>Invoice Date:</strong>' + escapeHtml(details.invoiceDate) + '</div>' +
+                        '<td style="vertical-align:top;width:58%;padding:0 12px 0 0;">' +
+                            '<div style="font-size:40px;font-weight:800;line-height:1.1;color:#111;">INVOICE</div>' +
+                            '<div style="margin-top:12px;font-size:14px;line-height:1.5;color:#111;">' +
+                                '<div><strong>Invoice Number:</strong> ' + escapeHtml(details.invoiceNumber) + '</div>' +
+                                '<div><strong>Invoice Date:</strong> ' + escapeHtml(details.invoiceDate) + '</div>' +
                             '</div>' +
                         '</td>' +
-                        '<td style="vertical-align:top;text-align:right;width:42%;">' +
-                            '<div style="font-size:13px;font-weight:700;margin-bottom:8px;">' + escapeHtml(COMPANY.gstin) + '</div>' +
-                            '<img src="' + assets.logo + '" alt="Edcepta Education" style="width:210px;height:auto;display:inline-block;">' +
+                        '<td style="vertical-align:top;text-align:right;width:42%;padding:0;">' +
+                            '<div style="font-size:13px;font-weight:700;margin-bottom:8px;color:#111;">' + escapeHtml(COMPANY.gstin) + '</div>' +
+                            '<img src="' + assets.logo + '" alt="Edcepta Education" width="200" style="width:200px;height:auto;display:inline-block;border:0;">' +
                         '</td>' +
                     '</tr>' +
                 '</table>' +
-                '<table style="width:100%;border-collapse:collapse;margin:18px 0 16px;font-size:13.5px;line-height:1.45;">' +
+                '<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13.5px;line-height:1.5;table-layout:fixed;">' +
                     '<tr>' +
-                        '<td style="vertical-align:top;width:55%;padding-right:16px;">' +
+                        '<td style="vertical-align:top;width:55%;padding:0 16px 0 0;color:#111;">' +
                             '<div style="font-weight:700;margin-bottom:4px;">' + escapeHtml(COMPANY.name) + '</div>' +
                             COMPANY.addressLines.map(function (l) { return escapeHtml(l) + '<br>'; }).join('') +
                             escapeHtml(COMPANY.email) + '<br>' +
                             escapeHtml(COMPANY.phone) +
                         '</td>' +
-                        '<td style="vertical-align:top;width:45%;">' +
+                        '<td style="vertical-align:top;width:45%;padding:0;color:#111;">' +
                             '<div style="font-weight:800;margin-bottom:4px;">BILL TO- ' + escapeHtml(details.name) + '</div>' +
                             escapeHtml(details.email) + '<br>' +
                             'UTR NO- ' + escapeHtml(details.utr) + '<br>' +
@@ -769,42 +769,54 @@
                         '</td>' +
                     '</tr>' +
                 '</table>' +
-                '<table style="width:100%;border-collapse:collapse;font-size:13.5px;margin-top:6px;">' +
+                '<table style="width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px;table-layout:fixed;">' +
                     '<thead>' +
                         '<tr>' +
-                            '<th style="text-align:left;border-top:2px solid #222;border-bottom:2px solid #222;padding:8px 6px;font-weight:700;">Item &amp; Description</th>' +
-                            '<th style="text-align:right;border-top:2px solid #222;border-bottom:2px solid #222;padding:8px 6px;font-weight:700;">Unit Price</th>' +
-                            '<th style="text-align:center;border-top:2px solid #222;border-bottom:2px solid #222;padding:8px 6px;font-weight:700;width:56px;">Qty</th>' +
-                            '<th style="text-align:right;border-top:2px solid #222;border-bottom:2px solid #222;padding:8px 6px;font-weight:700;">Amount</th>' +
+                            '<th style="text-align:left;border-top:2px solid #222;border-bottom:2px solid #222;padding:8px;font-weight:700;color:#111;">Item &amp; Description</th>' +
+                            '<th style="text-align:right;border-top:2px solid #222;border-bottom:2px solid #222;padding:8px;font-weight:700;color:#111;width:110px;">Unit Price</th>' +
+                            '<th style="text-align:center;border-top:2px solid #222;border-bottom:2px solid #222;padding:8px;font-weight:700;color:#111;width:56px;">Qty</th>' +
+                            '<th style="text-align:right;border-top:2px solid #222;border-bottom:2px solid #222;padding:8px;font-weight:700;color:#111;width:110px;">Amount</th>' +
                         '</tr>' +
                     '</thead>' +
                     '<tbody>' +
                         itemRows +
                         '<tr>' +
-                            '<td style="padding:12px 6px 8px;">Gst 18%</td>' +
-                            '<td style="padding:12px 6px 8px;text-align:right;">' + moneyPlain(inv.gstAmount) + '</td>' +
-                            '<td style="padding:12px 6px 8px;text-align:center;">1</td>' +
-                            '<td style="padding:12px 6px 8px;text-align:right;">' + moneyPlain(inv.gstAmount) + '</td>' +
+                            '<td style="padding:12px 8px 8px;color:#111;">Gst 18%</td>' +
+                            '<td style="padding:12px 8px 8px;text-align:right;color:#111;">' + moneyPlain(inv.gstAmount) + '</td>' +
+                            '<td style="padding:12px 8px 8px;text-align:center;color:#111;">1</td>' +
+                            '<td style="padding:12px 8px 8px;text-align:right;color:#111;">' + moneyPlain(inv.gstAmount) + '</td>' +
                         '</tr>' +
                         '<tr>' +
-                            '<td style="padding:12px 6px;border-top:2px solid #222;font-weight:800;font-size:15px;">Total</td>' +
-                            '<td style="padding:12px 6px;border-top:2px solid #222;font-weight:800;font-size:15px;text-align:right;">' + moneyPlain(inv.finalPayable) + '</td>' +
-                            '<td style="padding:12px 6px;border-top:2px solid #222;font-weight:800;font-size:15px;text-align:center;">1</td>' +
-                            '<td style="padding:12px 6px;border-top:2px solid #222;font-weight:800;font-size:15px;text-align:right;">' + moneyPlain(inv.finalPayable) + '</td>' +
+                            '<td style="padding:12px 8px;border-top:2px solid #222;font-weight:800;font-size:15px;color:#111;">Total</td>' +
+                            '<td style="padding:12px 8px;border-top:2px solid #222;font-weight:800;font-size:15px;text-align:right;color:#111;">' + moneyPlain(inv.finalPayable) + '</td>' +
+                            '<td style="padding:12px 8px;border-top:2px solid #222;font-weight:800;font-size:15px;text-align:center;color:#111;">1</td>' +
+                            '<td style="padding:12px 8px;border-top:2px solid #222;font-weight:800;font-size:15px;text-align:right;color:#111;">' + moneyPlain(inv.finalPayable) + '</td>' +
                         '</tr>' +
                     '</tbody>' +
                 '</table>' +
-                '<table style="width:100%;border-collapse:collapse;margin-top:34px;">' +
+                '<table style="width:100%;border-collapse:collapse;margin-top:36px;table-layout:fixed;">' +
                     '<tr>' +
-                        '<td style="vertical-align:bottom;width:55%;font-size:12px;color:#444;">NOTES / TERMS:- THIS INVOICE IS SYSTEM GENERATED.</td>' +
-                        '<td style="vertical-align:bottom;text-align:right;width:45%;">' +
-                            '<img src="' + assets.signature + '" alt="Director signature" style="width:260px;height:auto;display:inline-block;">' +
+                        '<td style="vertical-align:bottom;width:52%;padding:0 12px 0 0;font-size:12px;color:#444;">NOTES / TERMS:- THIS INVOICE IS SYSTEM GENERATED.</td>' +
+                        '<td style="vertical-align:bottom;text-align:right;width:48%;padding:0;">' +
+                            '<img src="' + assets.signature + '" alt="Director signature" width="250" style="width:250px;height:auto;display:inline-block;border:0;">' +
                         '</td>' +
                     '</tr>' +
                 '</table>' +
-                '<div style="height:10px;background:#111;margin:18px -30px -18px;"></div>' +
+                '<div style="height:10px;background:#111111;margin-top:20px;width:100%;"></div>' +
             '</div>'
         );
+    }
+
+    function waitForIframeImages(doc) {
+        var imgs = Array.prototype.slice.call(doc.images || []);
+        if (!imgs.length) return Promise.resolve();
+        return Promise.all(imgs.map(function (img) {
+            if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+            return new Promise(function (resolve) {
+                img.onload = function () { resolve(); };
+                img.onerror = function () { resolve(); };
+            });
+        }));
     }
 
     async function downloadInvoicePdf() {
@@ -816,13 +828,16 @@
             showError('Generate the invoice first, then download.');
             return;
         }
-        if (typeof html2pdf === 'undefined') {
+
+        var html2canvasFn = window.html2canvas;
+        var JsPDF = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : (window.jsPDF || null);
+        if (typeof html2canvasFn !== 'function' || typeof JsPDF !== 'function') {
             showError('Download library failed to load. Use Print and choose Save as PDF.');
             return;
         }
 
         var filename = 'Invoice_' + safeFileName(lastInvoiceData.details.invoiceNumber) + '.pdf';
-        var host = null;
+        var iframe = null;
 
         downloading = true;
         if (downloadBtnBottom) {
@@ -833,39 +848,61 @@
 
         try {
             var assets = await loadInvoiceAssets();
-            host = document.createElement('div');
-            host.id = 'invoice-pdf-host';
-            host.style.cssText = 'position:fixed;left:0;top:0;width:794px;background:#ffffff;z-index:2147483646;pointer-events:none;';
-            host.innerHTML = buildInvoiceHtmlPdf(lastInvoiceData.details, lastInvoiceData.inv, assets);
-            document.body.appendChild(host);
+            var html = buildInvoiceHtmlPdf(lastInvoiceData.details, lastInvoiceData.inv, assets);
 
-            await new Promise(function (r) { setTimeout(r, 80); });
+            iframe = document.createElement('iframe');
+            iframe.setAttribute('aria-hidden', 'true');
+            iframe.style.cssText = 'position:fixed;left:-12000px;top:0;width:900px;height:1400px;border:0;opacity:1;background:#fff;';
+            document.body.appendChild(iframe);
 
-            var root = host.querySelector('#invoicePdfRoot');
-            var opt = {
-                margin: [8, 8, 8, 8],
-                filename: filename,
-                image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: {
-                    scale: 2,
-                    useCORS: true,
-                    allowTaint: false,
-                    logging: false,
-                    backgroundColor: '#ffffff',
-                    scrollX: 0,
-                    scrollY: 0,
-                    windowWidth: 794
-                },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-            };
+            var doc = iframe.contentDocument || iframe.contentWindow.document;
+            doc.open();
+            doc.write(
+                '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+                '<style>*{box-sizing:border-box;} html,body{margin:0;padding:0;background:#ffffff;}</style>' +
+                '</head><body>' + html + '</body></html>'
+            );
+            doc.close();
 
-            await html2pdf().set(opt).from(root).save();
+            await waitForIframeImages(doc);
+            await new Promise(function (r) { setTimeout(r, 150); });
+
+            var root = doc.getElementById('invoicePdfRoot');
+            if (!root) throw new Error('PDF root missing');
+
+            var canvas = await html2canvasFn(root, {
+                scale: 2,
+                useCORS: true,
+                allowTaint: false,
+                backgroundColor: '#ffffff',
+                logging: false,
+                imageTimeout: 15000,
+                removeContainer: true
+            });
+
+            var imgData = canvas.toDataURL('image/jpeg', 0.98);
+            var pdf = new JsPDF('p', 'mm', 'a4');
+            var pageW = pdf.internal.pageSize.getWidth();
+            var pageH = pdf.internal.pageSize.getHeight();
+            var margin = 8;
+            var maxW = pageW - margin * 2;
+            var maxH = pageH - margin * 2;
+            var imgW = maxW;
+            var imgH = (canvas.height * imgW) / canvas.width;
+            if (imgH > maxH) {
+                imgH = maxH;
+                imgW = (canvas.width * imgH) / canvas.height;
+            }
+            var x = (pageW - imgW) / 2;
+            var y = margin;
+            pdf.addImage(imgData, 'JPEG', x, y, imgW, imgH);
+            pdf.save(filename);
             showSuccess('Invoice downloaded: ' + filename);
         } catch (err) {
             console.error(err);
             showError('Download failed. Try Print and choose Save as PDF.');
         } finally {
-            if (host && host.parentNode) host.parentNode.removeChild(host);
+            if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
             downloading = false;
             if (downloadBtnBottom) {
                 downloadBtnBottom.textContent = 'Download Invoice PDF';
