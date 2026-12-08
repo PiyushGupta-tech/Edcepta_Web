@@ -695,6 +695,66 @@
             .slice(0, 60) || 'invoice';
     }
 
+    function waitForImages(root) {
+        var imgs = Array.prototype.slice.call(root.querySelectorAll('img'));
+        if (!imgs.length) return Promise.resolve();
+        return Promise.all(imgs.map(function (img) {
+            try {
+                // Force absolute same-origin URL for canvas capture
+                if (img.getAttribute('src')) {
+                    img.src = new URL(img.getAttribute('src'), window.location.href).href;
+                }
+            } catch (e) {}
+            if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+            return new Promise(function (resolve) {
+                img.onload = function () { resolve(); };
+                img.onerror = function () { resolve(); };
+            });
+        }));
+    }
+
+    function buildPdfSourceNode() {
+        var host = document.createElement('div');
+        host.id = 'invoice-pdf-host';
+        host.setAttribute('aria-hidden', 'true');
+        host.style.cssText = [
+            'position:fixed',
+            'left:0',
+            'top:0',
+            'width:794px',
+            'padding:0',
+            'margin:0',
+            'background:#ffffff',
+            'color:#111111',
+            'z-index:2147483646',
+            'opacity:1',
+            'pointer-events:none'
+        ].join(';');
+
+        var clone = invoiceSheet.cloneNode(true);
+        clone.removeAttribute('hidden');
+        clone.id = 'invoiceSheetPdfClone';
+        clone.style.cssText = [
+            'display:block',
+            'visibility:visible',
+            'width:794px',
+            'max-width:794px',
+            'margin:0',
+            'padding:28px 30px 18px',
+            'background:#ffffff',
+            'color:#111111',
+            'box-shadow:none',
+            'border:1px solid #dddddd',
+            'position:relative',
+            'left:0',
+            'top:0'
+        ].join(';');
+
+        host.appendChild(clone);
+        document.body.appendChild(host);
+        return { host: host, clone: clone };
+    }
+
     async function downloadInvoicePdf() {
         if (downloading) return;
         if (!generated) {
@@ -706,20 +766,7 @@
         }
 
         var filename = 'Invoice_' + safeFileName(invoiceNumberEl.value.trim()) + '.pdf';
-        var opt = {
-            margin: [8, 8, 8, 8],
-            filename: filename,
-            image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: {
-                scale: 2,
-                useCORS: true,
-                allowTaint: true,
-                logging: false,
-                backgroundColor: '#ffffff'
-            },
-            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-            pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-        };
+        var render = null;
 
         downloading = true;
         downloadBtn.disabled = true;
@@ -731,12 +778,50 @@
         showSuccess('Preparing PDF download…');
 
         try {
-            await html2pdf().set(opt).from(invoiceSheet).save();
+            // Scroll invoice into view and wait a tick so layout is settled
+            try { invoiceSheet.scrollIntoView({ behavior: 'auto', block: 'start' }); } catch (e) {}
+            await new Promise(function (r) { setTimeout(r, 50); });
+
+            render = buildPdfSourceNode();
+            await waitForImages(render.clone);
+            await new Promise(function (r) { setTimeout(r, 120); });
+
+            var opt = {
+                margin: [6, 6, 6, 6],
+                filename: filename,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: {
+                    scale: 2,
+                    useCORS: true,
+                    allowTaint: false,
+                    logging: false,
+                    backgroundColor: '#ffffff',
+                    scrollX: 0,
+                    scrollY: 0,
+                    windowWidth: 794,
+                    onclone: function (doc) {
+                        var node = doc.getElementById('invoiceSheetPdfClone');
+                        if (node) {
+                            node.style.display = 'block';
+                            node.style.visibility = 'visible';
+                            node.style.opacity = '1';
+                            node.style.background = '#ffffff';
+                            node.style.color = '#111111';
+                        }
+                    }
+                },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            await html2pdf().set(opt).from(render.clone).save();
             showSuccess('Invoice downloaded: ' + filename);
         } catch (err) {
             console.error(err);
             showError('Download failed. Try Print and choose Save as PDF.');
         } finally {
+            if (render && render.host && render.host.parentNode) {
+                render.host.parentNode.removeChild(render.host);
+            }
             downloading = false;
             downloadBtn.textContent = 'Download Invoice';
             if (downloadBtnBottom) {
