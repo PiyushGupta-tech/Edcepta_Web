@@ -275,6 +275,47 @@
         .receipt-box.show {
             display: block;
         }
+        .invoice-box {
+            margin-top: 0.85rem;
+            padding: 0.85rem;
+            border: 1px dashed var(--border-color);
+            border-radius: 10px;
+            background: #fff;
+        }
+        .invoice-box h3 {
+            font-size: 0.95rem;
+            color: var(--dark-text);
+            margin-bottom: 0.55rem;
+        }
+        .invoice-box .invoice-meta {
+            font-size: 0.8rem;
+            color: var(--text-tertiary);
+            margin-bottom: 0.55rem;
+        }
+        .invoice-actions {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 0.7rem;
+        }
+        .invoice-actions button {
+            border: 1px solid var(--border-color);
+            background: var(--bg-dark);
+            border-radius: 8px;
+            padding: 0.45rem 0.7rem;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+        @media print {
+            body * { visibility: hidden; }
+            #invoicePrintArea, #invoicePrintArea * { visibility: visible; }
+            #invoicePrintArea {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 1.5rem;
+            }
+        }
         .empty-state, .loading-state {
             padding: 2rem 1rem;
             text-align: center;
@@ -315,7 +356,7 @@
         <div class="container">
             <header class="billing-header">
                 <h1>Quick Billing System</h1>
-                <p>Select multiple courses, set quantities, and place an order with live 18% GST. Existing cart and checkout are unchanged.</p>
+                <p>Select multiple courses and place an order. Catalog prices are final (GST-inclusive). Invoice shows Taxable Value, CGST 9% and SGST 9%.</p>
             </header>
 
             <div class="billing-layout">
@@ -341,16 +382,35 @@
 
                     <div class="totals">
                         <div class="totals-row">
-                            <span>Base Subtotal</span>
-                            <span id="subtotalAmount">₹0.00</span>
+                            <span>Taxable Value</span>
+                            <span id="taxableAmount">₹0.00</span>
                         </div>
                         <div class="totals-row">
-                            <span>GST (18%)</span>
+                            <span>CGST (9%)</span>
+                            <span id="cgstAmount">₹0.00</span>
+                        </div>
+                        <div class="totals-row">
+                            <span>SGST (9%)</span>
+                            <span id="sgstAmount">₹0.00</span>
+                        </div>
+                        <div class="totals-row">
+                            <span>Total GST (18%)</span>
                             <span id="gstAmount">₹0.00</span>
                         </div>
                         <div class="totals-row final">
-                            <span>Final Payable (incl. 18% GST)</span>
+                            <span>Final Payable</span>
                             <span id="finalAmount">₹0.00</span>
+                        </div>
+                    </div>
+
+                    <div class="invoice-box" id="invoiceBox">
+                        <div id="invoicePrintArea">
+                            <h3>Tax Invoice Preview</h3>
+                            <div class="invoice-meta" id="invoiceMeta">Select products to generate invoice.</div>
+                            <div id="invoiceBody"></div>
+                        </div>
+                        <div class="invoice-actions">
+                            <button type="button" id="printInvoiceBtn">Print Invoice</button>
                         </div>
                     </div>
 
@@ -389,13 +449,18 @@
     var productCountEl = document.getElementById('productCount');
     var searchEl = document.getElementById('productSearch');
     var selectedLinesEl = document.getElementById('selectedLines');
-    var subtotalEl = document.getElementById('subtotalAmount');
+    var taxableEl = document.getElementById('taxableAmount');
+    var cgstEl = document.getElementById('cgstAmount');
+    var sgstEl = document.getElementById('sgstAmount');
     var gstEl = document.getElementById('gstAmount');
     var finalEl = document.getElementById('finalAmount');
     var placeOrderBtn = document.getElementById('placeOrderBtn');
     var billingForm = document.getElementById('billingForm');
     var billingMsg = document.getElementById('billingMsg');
     var receiptBox = document.getElementById('receiptBox');
+    var invoiceMetaEl = document.getElementById('invoiceMeta');
+    var invoiceBodyEl = document.getElementById('invoiceBody');
+    var printInvoiceBtn = document.getElementById('printInvoiceBtn');
     var nameEl = document.getElementById('customerName');
     var emailEl = document.getElementById('customerEmail');
     var phoneEl = document.getElementById('customerPhone');
@@ -403,12 +468,6 @@
     function money(n) {
         var v = Number(n) || 0;
         return '₹' + v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
-
-    function withGst(base) {
-        var subtotal = Number(base) || 0;
-        var gstAmount = Math.round(subtotal * GST_RATE * 100) / 100;
-        return Math.round((subtotal + gstAmount) * 100) / 100;
     }
 
     function escapeHtml(str) {
@@ -458,15 +517,23 @@
     }
 
     function computeTotals(items) {
-        var subtotal = 0;
+        var finalPayable = 0;
         items.forEach(function (item) {
-            subtotal += (Number(item.price) || 0) * (Number(item.quantity) || 0);
+            finalPayable += (Number(item.price) || 0) * (Number(item.quantity) || 0);
         });
-        var gstAmount = Math.round(subtotal * GST_RATE * 100) / 100;
-        var finalPayable = Math.round((subtotal + gstAmount) * 100) / 100;
+        finalPayable = Math.round(finalPayable * 100) / 100;
+        // Catalog prices are GST-inclusive: extract tax via amount * 18/118
+        var gstAmount = Math.round((finalPayable * 18) / 118 * 100) / 100;
+        var taxableValue = Math.round((finalPayable - gstAmount) * 100) / 100;
+        var cgst = Math.round((gstAmount / 2) * 100) / 100;
+        var sgst = Math.round((gstAmount - cgst) * 100) / 100;
         return {
-            subtotal: Math.round(subtotal * 100) / 100,
+            taxableValue: taxableValue,
+            subtotal: taxableValue,
             gstAmount: gstAmount,
+            cgst: cgst,
+            sgst: sgst,
+            gstRate: GST_RATE,
             finalPayable: finalPayable,
             amount: Math.round(finalPayable)
         };
@@ -484,6 +551,36 @@
         placeOrderBtn.disabled = !canSubmit();
     }
 
+    function renderInvoice(items, totals) {
+        if (!items.length) {
+            invoiceMetaEl.textContent = 'Select products to generate invoice.';
+            invoiceBodyEl.innerHTML = '';
+            return;
+        }
+
+        var customerBits = [];
+        if (nameEl.value.trim()) customerBits.push(escapeHtml(nameEl.value.trim()));
+        if (emailEl.value.trim()) customerBits.push(escapeHtml(emailEl.value.trim()));
+        if (phoneEl.value.trim()) customerBits.push(escapeHtml(normalizePhone10(phoneEl.value) || phoneEl.value.trim()));
+
+        invoiceMetaEl.textContent = customerBits.length
+            ? ('Bill To: ' + customerBits.join(' · '))
+            : 'Bill To: (enter Name / Email / Phone below)';
+
+        invoiceBodyEl.innerHTML =
+            items.map(function (item) {
+                return '<div class="selected-line"><span>' +
+                    escapeHtml(item.title) + ' × ' + item.quantity +
+                    '</span><span>' + money(item.price * item.quantity) + '</span></div>';
+            }).join('') +
+            '<hr style="border:none;border-top:1px solid var(--border-color);margin:0.55rem 0">' +
+            '<div class="selected-line"><span>Taxable Value</span><span>' + money(totals.taxableValue) + '</span></div>' +
+            '<div class="selected-line"><span>CGST (9%)</span><span>' + money(totals.cgst) + '</span></div>' +
+            '<div class="selected-line"><span>SGST (9%)</span><span>' + money(totals.sgst) + '</span></div>' +
+            '<div class="selected-line"><span>Total GST (18%)</span><span>' + money(totals.gstAmount) + '</span></div>' +
+            '<div class="selected-line"><span><strong>Final Payable</strong></span><span><strong>' + money(totals.finalPayable) + '</strong></span></div>';
+    }
+
     function renderSummary() {
         var items = getSelectedItems();
         var totals = computeTotals(items);
@@ -494,18 +591,20 @@
         } else {
             selectedLinesEl.className = 'selected-lines';
             selectedLinesEl.innerHTML = items.map(function (item) {
-                var lineBase = item.price * item.quantity;
-                var lineFinal = withGst(lineBase);
+                var lineFinal = item.price * item.quantity;
                 return '<div class="selected-line"><span>' +
                     escapeHtml(item.title) + ' × ' + item.quantity +
-                    '<br><small style="color:var(--text-tertiary)">Base ' + money(lineBase) + ' + GST 18%</small>' +
+                    '<br><small style="color:var(--text-tertiary)">Incl. GST</small>' +
                     '</span><span>' + money(lineFinal) + '</span></div>';
             }).join('');
         }
 
-        subtotalEl.textContent = money(totals.subtotal);
+        taxableEl.textContent = money(totals.taxableValue);
+        cgstEl.textContent = money(totals.cgst);
+        sgstEl.textContent = money(totals.sgst);
         gstEl.textContent = money(totals.gstAmount);
         finalEl.textContent = money(totals.finalPayable);
+        renderInvoice(items, totals);
         updateSubmitState();
     }
 
@@ -555,8 +654,8 @@
                     '</div>' +
                     '<div class="product-side">' +
                         '<div class="product-price">' +
-                            '<span class="product-price-base">Base ' + money(p.price) + '</span>' +
-                            '<span class="product-price-final">' + money(withGst(p.price)) + ' incl. GST</span>' +
+                            '<span class="product-price-final">' + money(p.price) + '</span>' +
+                            '<span class="product-price-base">incl. GST</span>' +
                         '</div>' +
                         '<div class="qty-control">' +
                             '<button type="button" data-act="dec" aria-label="Decrease quantity">−</button>' +
@@ -601,7 +700,14 @@
     });
 
     [nameEl, emailEl, phoneEl].forEach(function (el) {
-        el.addEventListener('input', updateSubmitState);
+        el.addEventListener('input', function () {
+            updateSubmitState();
+            renderSummary();
+        });
+    });
+
+    printInvoiceBtn.addEventListener('click', function () {
+        window.print();
     });
 
     async function fetchProducts() {
@@ -718,35 +824,45 @@
                         price: item.price
                     };
                 }),
+                taxableValue: totals.taxableValue,
                 subtotal: totals.subtotal,
                 gstAmount: totals.gstAmount,
+                cgst: totals.cgst,
+                sgst: totals.sgst,
                 finalPayable: totals.finalPayable
             });
 
+            var inv = {
+                orderid: result.orderid,
+                name: name,
+                email: email,
+                phone: phone,
+                items: items,
+                taxableValue: result.taxableValue != null ? result.taxableValue : totals.taxableValue,
+                subtotal: result.subtotal != null ? result.subtotal : totals.subtotal,
+                gstAmount: result.gstAmount != null ? result.gstAmount : totals.gstAmount,
+                cgst: result.cgst != null ? result.cgst : totals.cgst,
+                sgst: result.sgst != null ? result.sgst : totals.sgst,
+                finalPayable: result.finalPayable != null ? result.finalPayable : totals.finalPayable,
+                amount: result.amount || totals.amount,
+                source: 'billing_system',
+                createdAt: new Date().toISOString()
+            };
+
             if (result.orderid) {
                 localStorage.setItem('pendingPaymentOrderId', result.orderid);
-                localStorage.setItem('billingSystemLastOrder', JSON.stringify({
-                    orderid: result.orderid,
-                    name: name,
-                    email: email,
-                    phone: phone,
-                    items: items,
-                    subtotal: result.subtotal != null ? result.subtotal : totals.subtotal,
-                    gstAmount: result.gstAmount != null ? result.gstAmount : totals.gstAmount,
-                    finalPayable: result.finalPayable != null ? result.finalPayable : totals.finalPayable,
-                    amount: result.amount || totals.amount,
-                    source: 'billing_system',
-                    createdAt: new Date().toISOString()
-                }));
+                localStorage.setItem('billingSystemLastOrder', JSON.stringify(inv));
             }
 
             receiptBox.className = 'receipt-box show';
             receiptBox.innerHTML =
-                '<strong>Order ready</strong><br>' +
+                '<strong>Tax Invoice / Order ready</strong><br>' +
                 'Order ID: ' + escapeHtml(result.orderid || '') + '<br>' +
-                'Subtotal: ' + money(result.subtotal != null ? result.subtotal : totals.subtotal) + '<br>' +
-                'GST (18%): ' + money(result.gstAmount != null ? result.gstAmount : totals.gstAmount) + '<br>' +
-                'Payable: ' + money(result.amount || totals.amount) + '<br>' +
+                'Taxable Value: ' + money(inv.taxableValue) + '<br>' +
+                'CGST (9%): ' + money(inv.cgst) + '<br>' +
+                'SGST (9%): ' + money(inv.sgst) + '<br>' +
+                'Total GST: ' + money(inv.gstAmount) + '<br>' +
+                'Final Payable: ' + money(inv.finalPayable) + '<br>' +
                 'Redirecting to payment…';
 
             showMsg('Order created. Opening payment page…', 'success');

@@ -130,8 +130,9 @@ function loadProductsMap() {
 }
 
 /**
- * Billing-system exclusive GST: Final = Subtotal + (Subtotal * 0.18).
- * Catalog unit prices are trusted; client-sent prices are ignored.
+ * Billing-system GST-inclusive pricing.
+ * Catalog unit prices are FINAL (incl. 18% GST). Taxable value = final / 1.18.
+ * GST split equally into CGST 9% + SGST 9%. Client-sent prices are ignored.
  */
 function computeBillingTotals(items) {
   if (!Array.isArray(items) || items.length === 0) {
@@ -143,7 +144,7 @@ function computeBillingTotals(items) {
   }
 
   const lineItems = [];
-  let subtotal = 0;
+  let finalPayable = 0;
 
   for (let i = 0; i < items.length; i++) {
     const raw = items[i] || {};
@@ -157,7 +158,7 @@ function computeBillingTotals(items) {
     const product = catalog[id];
     const unitPrice = Number(product.price) || 0;
     const lineTotal = unitPrice * qty;
-    subtotal += lineTotal;
+    finalPayable += lineTotal;
     lineItems.push({
       id: id,
       title: String(product.title || ''),
@@ -171,14 +172,20 @@ function computeBillingTotals(items) {
     return { ok: false, message: 'Select at least one product.' };
   }
 
-  const gstAmount = Math.round(subtotal * 0.18 * 100) / 100;
-  const finalPayable = Math.round((subtotal + gstAmount) * 100) / 100;
+  finalPayable = Math.round(finalPayable * 100) / 100;
+  const gstAmount = Math.round((finalPayable * 18) / 118 * 100) / 100;
+  const taxableValue = Math.round((finalPayable - gstAmount) * 100) / 100;
+  const cgst = Math.round((gstAmount / 2) * 100) / 100;
+  const sgst = Math.round((gstAmount - cgst) * 100) / 100;
   const amount = Math.round(finalPayable);
 
   return {
     ok: true,
-    subtotal: Math.round(subtotal * 100) / 100,
+    taxableValue: taxableValue,
+    subtotal: taxableValue,
     gstAmount: gstAmount,
+    cgst: cgst,
+    sgst: sgst,
     gstRate: 0.18,
     finalPayable: finalPayable,
     amount: amount,
@@ -295,8 +302,11 @@ async function handleInitiate(req, res) {
     const source = String(body.source || '').trim();
     const isBilling = source === 'billing_system';
 
+    let taxableValue = null;
     let subtotal = null;
     let gstAmount = null;
+    let cgst = null;
+    let sgst = null;
     let finalPayable = null;
     let gstRate = null;
 
@@ -315,8 +325,11 @@ async function handleInitiate(req, res) {
         });
       }
       amount = computed.amount;
+      taxableValue = computed.taxableValue;
       subtotal = computed.subtotal;
       gstAmount = computed.gstAmount;
+      cgst = computed.cgst;
+      sgst = computed.sgst;
       finalPayable = computed.finalPayable;
       gstRate = computed.gstRate;
       items = computed.items;
@@ -389,8 +402,11 @@ async function handleInitiate(req, res) {
     };
     if (isBilling) {
       orderRecord.source = 'billing_system';
+      orderRecord.taxableValue = taxableValue;
       orderRecord.subtotal = subtotal;
       orderRecord.gstAmount = gstAmount;
+      orderRecord.cgst = cgst;
+      orderRecord.sgst = sgst;
       orderRecord.gstRate = gstRate;
       orderRecord.finalPayable = finalPayable;
     }
@@ -406,8 +422,11 @@ async function handleInitiate(req, res) {
     };
     if (isBilling) {
       response.source = 'billing_system';
+      response.taxableValue = taxableValue;
       response.subtotal = subtotal;
       response.gstAmount = gstAmount;
+      response.cgst = cgst;
+      response.sgst = sgst;
       response.finalPayable = finalPayable;
     }
 

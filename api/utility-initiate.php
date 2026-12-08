@@ -35,8 +35,11 @@ $isBilling = ($source === 'billing_system');
 
 $amount = isset($body['amount']) ? (float) $body['amount'] : 0;
 $amount = (int) round($amount);
+$taxableValue = null;
 $subtotal = null;
 $gstAmount = null;
+$cgst = null;
+$sgst = null;
 $finalPayable = null;
 $gstRate = null;
 
@@ -57,8 +60,11 @@ if ($isBilling) {
     }
 
     $amount = (int) $computed['amount'];
+    $taxableValue = $computed['taxableValue'];
     $subtotal = $computed['subtotal'];
     $gstAmount = $computed['gstAmount'];
+    $cgst = $computed['cgst'];
+    $sgst = $computed['sgst'];
     $finalPayable = $computed['finalPayable'];
     $gstRate = $computed['gstRate'];
     $items = $computed['items'];
@@ -139,8 +145,11 @@ $orderRecord = [
 
 if ($isBilling) {
     $orderRecord['source'] = 'billing_system';
+    $orderRecord['taxableValue'] = $taxableValue;
     $orderRecord['subtotal'] = $subtotal;
     $orderRecord['gstAmount'] = $gstAmount;
+    $orderRecord['cgst'] = $cgst;
+    $orderRecord['sgst'] = $sgst;
     $orderRecord['gstRate'] = $gstRate;
     $orderRecord['finalPayable'] = $finalPayable;
 }
@@ -158,8 +167,11 @@ $response = [
 
 if ($isBilling) {
     $response['source'] = 'billing_system';
+    $response['taxableValue'] = $taxableValue;
     $response['subtotal'] = $subtotal;
     $response['gstAmount'] = $gstAmount;
+    $response['cgst'] = $cgst;
+    $response['sgst'] = $sgst;
     $response['finalPayable'] = $finalPayable;
 }
 

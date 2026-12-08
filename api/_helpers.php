@@ -144,10 +144,11 @@ function ur_load_products_map() {
 }
 
 /**
- * Billing-system exclusive GST: Final = Subtotal + (Subtotal * 0.18).
- * Catalog unit prices are trusted; client-sent prices are ignored.
+ * Billing-system GST-inclusive pricing.
+ * Catalog unit prices are FINAL (incl. 18% GST). Taxable value = final / 1.18.
+ * GST split equally into CGST 9% + SGST 9%. Client-sent prices are ignored.
  *
- * @return array{ok:bool,message?:string,subtotal?:float,gstAmount?:float,finalPayable?:float,amount?:int,items?:array}
+ * @return array{ok:bool,message?:string,taxableValue?:float,subtotal?:float,gstAmount?:float,cgst?:float,sgst?:float,finalPayable?:float,amount?:int,items?:array}
  */
 function ur_compute_billing_totals($items) {
     if (!is_array($items) || count($items) === 0) {
@@ -160,7 +161,7 @@ function ur_compute_billing_totals($items) {
     }
 
     $lineItems = [];
-    $subtotal = 0.0;
+    $finalPayable = 0.0;
 
     foreach ($items as $raw) {
         if (!is_array($raw)) {
@@ -180,7 +181,7 @@ function ur_compute_billing_totals($items) {
         $product = $catalog[$id];
         $unitPrice = (float) ($product['price'] ?? 0);
         $lineTotal = $unitPrice * $qty;
-        $subtotal += $lineTotal;
+        $finalPayable += $lineTotal;
         $lineItems[] = [
             'id' => $id,
             'title' => (string) ($product['title'] ?? ''),
@@ -194,14 +195,20 @@ function ur_compute_billing_totals($items) {
         return ['ok' => false, 'message' => 'Select at least one product.'];
     }
 
-    $gstAmount = round($subtotal * 0.18, 2);
-    $finalPayable = round($subtotal + $gstAmount, 2);
+    $finalPayable = round($finalPayable, 2);
+    $gstAmount = round($finalPayable * 18 / 118, 2);
+    $taxableValue = round($finalPayable - $gstAmount, 2);
+    $cgst = round($gstAmount / 2, 2);
+    $sgst = round($gstAmount - $cgst, 2);
     $amount = (int) round($finalPayable);
 
     return [
         'ok' => true,
-        'subtotal' => round($subtotal, 2),
+        'taxableValue' => $taxableValue,
+        'subtotal' => $taxableValue,
         'gstAmount' => $gstAmount,
+        'cgst' => $cgst,
+        'sgst' => $sgst,
         'gstRate' => 0.18,
         'finalPayable' => $finalPayable,
         'amount' => $amount,
