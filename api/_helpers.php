@@ -119,3 +119,92 @@ function ur_public_base_url() {
     }
     return $scheme . '://' . $host;
 }
+
+function ur_load_products_map() {
+    static $map = null;
+    if (is_array($map)) {
+        return $map;
+    }
+    $map = [];
+    $file = dirname(__DIR__) . '/data/products.json';
+    if (!is_file($file)) {
+        return $map;
+    }
+    $data = json_decode(file_get_contents($file), true);
+    if (!is_array($data) || empty($data['products']) || !is_array($data['products'])) {
+        return $map;
+    }
+    foreach ($data['products'] as $product) {
+        $id = (string) ($product['id'] ?? '');
+        if ($id !== '') {
+            $map[$id] = $product;
+        }
+    }
+    return $map;
+}
+
+/**
+ * Billing-system exclusive GST: Final = Subtotal + (Subtotal * 0.18).
+ * Catalog unit prices are trusted; client-sent prices are ignored.
+ *
+ * @return array{ok:bool,message?:string,subtotal?:float,gstAmount?:float,finalPayable?:float,amount?:int,items?:array}
+ */
+function ur_compute_billing_totals($items) {
+    if (!is_array($items) || count($items) === 0) {
+        return ['ok' => false, 'message' => 'Select at least one product.'];
+    }
+
+    $catalog = ur_load_products_map();
+    if (!$catalog) {
+        return ['ok' => false, 'message' => 'Product catalog unavailable.'];
+    }
+
+    $lineItems = [];
+    $subtotal = 0.0;
+
+    foreach ($items as $raw) {
+        if (!is_array($raw)) {
+            continue;
+        }
+        $id = trim((string) ($raw['id'] ?? ($raw['_id'] ?? '')));
+        $qty = (int) floor((float) ($raw['quantity'] ?? 0));
+        if ($qty < 1) {
+            continue;
+        }
+        if ($qty > 99) {
+            $qty = 99;
+        }
+        if ($id === '' || !isset($catalog[$id])) {
+            return ['ok' => false, 'message' => 'Unknown product: ' . ($id !== '' ? $id : '(missing id)')];
+        }
+        $product = $catalog[$id];
+        $unitPrice = (float) ($product['price'] ?? 0);
+        $lineTotal = $unitPrice * $qty;
+        $subtotal += $lineTotal;
+        $lineItems[] = [
+            'id' => $id,
+            'title' => (string) ($product['title'] ?? ''),
+            'price' => $unitPrice,
+            'quantity' => $qty,
+            'lineTotal' => $lineTotal,
+        ];
+    }
+
+    if (count($lineItems) === 0) {
+        return ['ok' => false, 'message' => 'Select at least one product.'];
+    }
+
+    $gstAmount = round($subtotal * 0.18, 2);
+    $finalPayable = round($subtotal + $gstAmount, 2);
+    $amount = (int) round($finalPayable);
+
+    return [
+        'ok' => true,
+        'subtotal' => round($subtotal, 2),
+        'gstAmount' => $gstAmount,
+        'gstRate' => 0.18,
+        'finalPayable' => $finalPayable,
+        'amount' => $amount,
+        'items' => $lineItems,
+    ];
+}

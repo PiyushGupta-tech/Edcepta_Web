@@ -2,6 +2,11 @@
 /**
  * POST /api/utility-initiate.php
  * Creates UrbanRupee utility order and returns hosted checkout_url.
+ *
+ * When source === "billing_system":
+ * - Recalculates Subtotal + 18% GST from catalog prices (ignores client amount/prices)
+ * - Requires email
+ * - Tags saved order with source + GST breakdown
  */
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
@@ -21,12 +26,43 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $cfg = require __DIR__ . '/_urbanrupee_secrets.php';
 $body = ur_read_json_body();
 
-$amount = isset($body['amount']) ? (float) $body['amount'] : 0;
-$amount = (int) round($amount);
 $name = trim((string) ($body['name'] ?? ''));
 $mobile = ur_normalize_mobile($body['mobile'] ?? '');
 $email = trim((string) ($body['email'] ?? ''));
 $items = isset($body['items']) && is_array($body['items']) ? $body['items'] : [];
+$source = trim((string) ($body['source'] ?? ''));
+$isBilling = ($source === 'billing_system');
+
+$amount = isset($body['amount']) ? (float) $body['amount'] : 0;
+$amount = (int) round($amount);
+$subtotal = null;
+$gstAmount = null;
+$finalPayable = null;
+$gstRate = null;
+
+if ($isBilling) {
+    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        ur_json_response([
+            'status' => false,
+            'message' => 'A valid email address is required.',
+        ], 400);
+    }
+
+    $computed = ur_compute_billing_totals($items);
+    if (empty($computed['ok'])) {
+        ur_json_response([
+            'status' => false,
+            'message' => $computed['message'] ?? 'Unable to calculate order total.',
+        ], 400);
+    }
+
+    $amount = (int) $computed['amount'];
+    $subtotal = $computed['subtotal'];
+    $gstAmount = $computed['gstAmount'];
+    $finalPayable = $computed['finalPayable'];
+    $gstRate = $computed['gstRate'];
+    $items = $computed['items'];
+}
 
 if ($amount < (int) $cfg['min_amount'] || $amount > (int) $cfg['max_amount']) {
     ur_json_response([
@@ -89,7 +125,7 @@ if (!$result['ok'] || empty($gw['status']) || !$checkoutUrl) {
     ], $code);
 }
 
-ur_save_order($orderid, [
+$orderRecord = [
     'orderid' => $orderid,
     'amount' => $amount,
     'name' => $name,
@@ -99,13 +135,32 @@ ur_save_order($orderid, [
     'status' => 'initiated',
     'checkout_url' => $checkoutUrl,
     'created_at' => date('c'),
-]);
+];
 
-ur_json_response([
+if ($isBilling) {
+    $orderRecord['source'] = 'billing_system';
+    $orderRecord['subtotal'] = $subtotal;
+    $orderRecord['gstAmount'] = $gstAmount;
+    $orderRecord['gstRate'] = $gstRate;
+    $orderRecord['finalPayable'] = $finalPayable;
+}
+
+ur_save_order($orderid, $orderRecord);
+
+$response = [
     'status' => true,
     'message' => $gw['message'] ?? 'Checkout ready',
     'orderid' => $orderid,
     'amount' => $amount,
     'checkout_url' => $checkoutUrl,
     'session_ttl_minutes' => $gw['session_ttl_minutes'] ?? 30,
-]);
+];
+
+if ($isBilling) {
+    $response['source'] = 'billing_system';
+    $response['subtotal'] = $subtotal;
+    $response['gstAmount'] = $gstAmount;
+    $response['finalPayable'] = $finalPayable;
+}
+
+ur_json_response($response);

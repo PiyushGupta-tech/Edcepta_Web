@@ -24,6 +24,7 @@ const REWRITES = {
   '/terms-conditions': '/terms-conditions.html',
   '/terms-of-service': '/terms-conditions.html',
   '/payment-return': '/payment-return.html',
+  '/billing_system': '/billing_system.html',
   '/test-api': '/test-api.html',
   '/debug': '/debug.html',
 };

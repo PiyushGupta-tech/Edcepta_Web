@@ -100,10 +100,128 @@ function sendJson(res, statusCode, data) {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
   });
   res.end(body);
+}
+
+function loadProductsCatalog() {
+  const file = path.join(__dirname, '..', 'data', 'products.json');
+  if (!fs.existsSync(file)) return null;
+  try {
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!data || !Array.isArray(data.products)) return null;
+    return data;
+  } catch (e) {
+    return null;
+  }
+}
+
+function loadProductsMap() {
+  const data = loadProductsCatalog();
+  const map = {};
+  if (!data) return map;
+  data.products.forEach(function (product) {
+    const id = String(product.id || '');
+    if (id) map[id] = product;
+  });
+  return map;
+}
+
+/**
+ * Billing-system exclusive GST: Final = Subtotal + (Subtotal * 0.18).
+ * Catalog unit prices are trusted; client-sent prices are ignored.
+ */
+function computeBillingTotals(items) {
+  if (!Array.isArray(items) || items.length === 0) {
+    return { ok: false, message: 'Select at least one product.' };
+  }
+  const catalog = loadProductsMap();
+  if (!Object.keys(catalog).length) {
+    return { ok: false, message: 'Product catalog unavailable.' };
+  }
+
+  const lineItems = [];
+  let subtotal = 0;
+
+  for (let i = 0; i < items.length; i++) {
+    const raw = items[i] || {};
+    const id = String(raw.id || raw._id || '').trim();
+    let qty = Math.floor(Number(raw.quantity) || 0);
+    if (qty < 1) continue;
+    if (qty > 99) qty = 99;
+    if (!id || !catalog[id]) {
+      return { ok: false, message: 'Unknown product: ' + (id || '(missing id)') };
+    }
+    const product = catalog[id];
+    const unitPrice = Number(product.price) || 0;
+    const lineTotal = unitPrice * qty;
+    subtotal += lineTotal;
+    lineItems.push({
+      id: id,
+      title: String(product.title || ''),
+      price: unitPrice,
+      quantity: qty,
+      lineTotal: lineTotal,
+    });
+  }
+
+  if (!lineItems.length) {
+    return { ok: false, message: 'Select at least one product.' };
+  }
+
+  const gstAmount = Math.round(subtotal * 0.18 * 100) / 100;
+  const finalPayable = Math.round((subtotal + gstAmount) * 100) / 100;
+  const amount = Math.round(finalPayable);
+
+  return {
+    ok: true,
+    subtotal: Math.round(subtotal * 100) / 100,
+    gstAmount: gstAmount,
+    gstRate: 0.18,
+    finalPayable: finalPayable,
+    amount: amount,
+    items: lineItems,
+  };
+}
+
+function handleProducts(req, res, pathname) {
+  const data = loadProductsCatalog();
+  if (!data) {
+    sendJson(res, 500, { status: false, message: 'Product catalog missing' });
+    return;
+  }
+
+  let id = '';
+  try {
+    const u = new URL(req.url, 'http://localhost');
+    id = String(u.searchParams.get('id') || '').trim();
+  } catch (e) {
+    id = '';
+  }
+
+  // Support /api/products/:id
+  const m = pathname.match(/^\/api\/products\/([^/]+)\/?$/);
+  if (m) id = decodeURIComponent(m[1]);
+
+  if (id) {
+    const found = data.products.find(function (p) {
+      return String(p.id) === id;
+    });
+    if (!found) {
+      sendJson(res, 404, { status: false, message: 'Product not found' });
+      return;
+    }
+    sendJson(res, 200, { status: true, product: found });
+    return;
+  }
+
+  sendJson(res, 200, {
+    status: true,
+    count: data.products.length,
+    products: data.products,
+  });
 }
 
 function httpPostJson(urlString, payload) {
@@ -169,11 +287,40 @@ function publicBaseUrl(req) {
 async function handleInitiate(req, res) {
   try {
     const body = await readJsonBody(req);
-    const amount = Math.round(Number(body.amount) || 0);
+    let amount = Math.round(Number(body.amount) || 0);
     const name = String(body.name || '').trim();
     const mobile = normalizeMobile(body.mobile);
     const email = String(body.email || '').trim();
-    const items = Array.isArray(body.items) ? body.items : [];
+    let items = Array.isArray(body.items) ? body.items : [];
+    const source = String(body.source || '').trim();
+    const isBilling = source === 'billing_system';
+
+    let subtotal = null;
+    let gstAmount = null;
+    let finalPayable = null;
+    let gstRate = null;
+
+    if (isBilling) {
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return sendJson(res, 400, {
+          status: false,
+          message: 'A valid email address is required.',
+        });
+      }
+      const computed = computeBillingTotals(items);
+      if (!computed.ok) {
+        return sendJson(res, 400, {
+          status: false,
+          message: computed.message || 'Unable to calculate order total.',
+        });
+      }
+      amount = computed.amount;
+      subtotal = computed.subtotal;
+      gstAmount = computed.gstAmount;
+      finalPayable = computed.finalPayable;
+      gstRate = computed.gstRate;
+      items = computed.items;
+    }
 
     if (amount < SECRETS.minAmount || amount > SECRETS.maxAmount) {
       return sendJson(res, 400, {
@@ -229,7 +376,7 @@ async function handleInitiate(req, res) {
       });
     }
 
-    saveOrder(orderid, {
+    const orderRecord = {
       orderid,
       amount,
       name,
@@ -239,16 +386,32 @@ async function handleInitiate(req, res) {
       status: 'initiated',
       checkout_url: checkoutUrl,
       created_at: new Date().toISOString(),
-    });
+    };
+    if (isBilling) {
+      orderRecord.source = 'billing_system';
+      orderRecord.subtotal = subtotal;
+      orderRecord.gstAmount = gstAmount;
+      orderRecord.gstRate = gstRate;
+      orderRecord.finalPayable = finalPayable;
+    }
+    saveOrder(orderid, orderRecord);
 
-    return sendJson(res, 200, {
+    const response = {
       status: true,
       message: gw.message || 'Checkout ready',
       orderid,
       amount,
       checkout_url: checkoutUrl,
       session_ttl_minutes: gw.session_ttl_minutes || 30,
-    });
+    };
+    if (isBilling) {
+      response.source = 'billing_system';
+      response.subtotal = subtotal;
+      response.gstAmount = gstAmount;
+      response.finalPayable = finalPayable;
+    }
+
+    return sendJson(res, 200, response);
   } catch (err) {
     return sendJson(res, 500, {
       status: false,
@@ -334,8 +497,21 @@ async function handleCallback(req, res) {
 async function handleUrbanRupeeApi(req, res, pathname) {
   const p = pathname.replace(/\/+$/, '') || '/';
 
-  if (req.method === 'OPTIONS' && p.startsWith('/api/utility')) {
+  if (
+    req.method === 'OPTIONS' &&
+    (p.startsWith('/api/utility') || p.startsWith('/api/products'))
+  ) {
     sendJson(res, 204, {});
+    return true;
+  }
+
+  if (
+    (p === '/api/products' ||
+      p === '/api/products.php' ||
+      /^\/api\/products\/[^/]+$/.test(p)) &&
+    req.method === 'GET'
+  ) {
+    handleProducts(req, res, p);
     return true;
   }
 
