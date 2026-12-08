@@ -370,6 +370,23 @@
             border-radius: 12px;
             background: #fff;
         }
+        .invoice-download-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.55rem;
+            justify-content: center;
+            max-width: 900px;
+            margin: 0.9rem auto 0;
+        }
+        .invoice-download-bar[hidden] { display: none !important; }
+        .invoice-download-bar button {
+            border: none;
+            border-radius: 8px;
+            padding: 0.7rem 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 0.92rem;
+        }
 
         @media (max-width: 980px) {
             .billing-layout { grid-template-columns: 1fr; }
@@ -399,7 +416,7 @@
                 padding: 18mm 16mm 10mm;
             }
             .navbar, .billing-page > .container > .billing-header,
-            .billing-layout, .hint { display: none !important; }
+            .billing-layout, .hint, .invoice-download-bar { display: none !important; }
             .inv-bottom-bar { margin-left: -16mm; margin-right: -16mm; margin-bottom: -10mm; }
         }
     </style>
@@ -471,7 +488,8 @@
 
                     <div class="actions">
                         <button type="button" class="btn-primary" id="generateBtn">Generate Invoice</button>
-                        <button type="button" class="btn-secondary" id="printBtn" disabled>Print / Save PDF</button>
+                        <button type="button" class="btn-primary" id="downloadBtn" disabled>Download Invoice</button>
+                        <button type="button" class="btn-secondary" id="printBtn" disabled>Print</button>
                         <button type="button" class="btn-secondary" id="resetBtn">Reset</button>
                     </div>
                     <div id="formError" class="form-error" role="alert"></div>
@@ -485,10 +503,15 @@
                     Select products and fill invoice details, then click <strong>Generate Invoice</strong>.
                 </div>
                 <div class="invoice-sheet" id="invoiceSheet" hidden></div>
+                <div class="invoice-download-bar" id="invoiceDownloadBar" hidden>
+                    <button type="button" class="btn-primary" id="downloadBtnBottom">Download Invoice PDF</button>
+                    <button type="button" class="btn-secondary" id="printBtnBottom">Print</button>
+                </div>
             </div>
         </div>
     </main>
 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script>
 (function () {
     var MAX_QTY = 99;
@@ -522,12 +545,17 @@
     var phoneEl = document.getElementById('customerPhone');
     var utrEl = document.getElementById('utrNumber');
     var generateBtn = document.getElementById('generateBtn');
+    var downloadBtn = document.getElementById('downloadBtn');
     var printBtn = document.getElementById('printBtn');
     var resetBtn = document.getElementById('resetBtn');
+    var downloadBtnBottom = document.getElementById('downloadBtnBottom');
+    var printBtnBottom = document.getElementById('printBtnBottom');
+    var invoiceDownloadBar = document.getElementById('invoiceDownloadBar');
     var invoiceSheet = document.getElementById('invoiceSheet');
     var invoicePlaceholder = document.getElementById('invoicePlaceholder');
     var formErrorEl = document.getElementById('formError');
     var formSuccessEl = document.getElementById('formSuccess');
+    var downloading = false;
 
     function showError(msg) {
         formSuccessEl.className = 'form-success';
@@ -653,7 +681,70 @@
     }
 
     function updateButtons() {
-        printBtn.disabled = !generated;
+        printBtn.disabled = !generated || downloading;
+        downloadBtn.disabled = !generated || downloading;
+        if (invoiceDownloadBar) {
+            invoiceDownloadBar.hidden = !generated;
+        }
+    }
+
+    function safeFileName(value) {
+        return String(value || 'invoice')
+            .replace(/[^\w\-#]+/g, '_')
+            .replace(/^_+|_+$/g, '')
+            .slice(0, 60) || 'invoice';
+    }
+
+    async function downloadInvoicePdf() {
+        if (downloading) return;
+        if (!generated) {
+            if (!generateInvoice()) return;
+        }
+        if (typeof html2pdf === 'undefined') {
+            showError('Download library failed to load. Use Print and choose Save as PDF.');
+            return;
+        }
+
+        var filename = 'Invoice_' + safeFileName(invoiceNumberEl.value.trim()) + '.pdf';
+        var opt = {
+            margin: [8, 8, 8, 8],
+            filename: filename,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: {
+                scale: 2,
+                useCORS: true,
+                allowTaint: true,
+                logging: false,
+                backgroundColor: '#ffffff'
+            },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+            pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+        };
+
+        downloading = true;
+        downloadBtn.disabled = true;
+        downloadBtn.textContent = 'Downloading…';
+        if (downloadBtnBottom) {
+            downloadBtnBottom.disabled = true;
+            downloadBtnBottom.textContent = 'Downloading…';
+        }
+        showSuccess('Preparing PDF download…');
+
+        try {
+            await html2pdf().set(opt).from(invoiceSheet).save();
+            showSuccess('Invoice downloaded: ' + filename);
+        } catch (err) {
+            console.error(err);
+            showError('Download failed. Try Print and choose Save as PDF.');
+        } finally {
+            downloading = false;
+            downloadBtn.textContent = 'Download Invoice';
+            if (downloadBtnBottom) {
+                downloadBtnBottom.disabled = false;
+                downloadBtnBottom.textContent = 'Download Invoice PDF';
+            }
+            updateButtons();
+        }
     }
 
     function setQty(id, qty) {
@@ -814,7 +905,7 @@
         invoiceSheet.hidden = false;
         invoicePlaceholder.hidden = true;
         generated = true;
-        showSuccess('Invoice generated. Use Print / Save PDF to download.');
+        showSuccess('Invoice generated. You can Download Invoice PDF now.');
         updateButtons();
         invoiceSheet.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return true;
@@ -849,6 +940,8 @@
         el.addEventListener('input', function () {
             generated = false;
             printBtn.disabled = true;
+            downloadBtn.disabled = true;
+            if (invoiceDownloadBar) invoiceDownloadBar.hidden = true;
             showError('');
             showSuccess('');
             updateButtons();
@@ -858,12 +951,24 @@
     generateBtn.addEventListener('click', function () {
         generateInvoice();
     });
-    printBtn.addEventListener('click', function () {
+    downloadBtn.addEventListener('click', function () {
+        downloadInvoicePdf();
+    });
+    if (downloadBtnBottom) {
+        downloadBtnBottom.addEventListener('click', function () {
+            downloadInvoicePdf();
+        });
+    }
+    function doPrint() {
         if (!generated) {
             if (!generateInvoice()) return;
         }
         window.print();
-    });
+    }
+    printBtn.addEventListener('click', doPrint);
+    if (printBtnBottom) {
+        printBtnBottom.addEventListener('click', doPrint);
+    }
     resetBtn.addEventListener('click', function () {
         selection = {};
         generated = false;
@@ -876,6 +981,7 @@
         invoiceSheet.hidden = true;
         invoiceSheet.innerHTML = '';
         invoicePlaceholder.hidden = false;
+        if (invoiceDownloadBar) invoiceDownloadBar.hidden = true;
         showError('');
         showSuccess('');
         renderList(searchEl.value);
