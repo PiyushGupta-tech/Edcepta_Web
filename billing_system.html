@@ -180,6 +180,28 @@
             font-size: 0.82rem;
             color: var(--text-tertiary);
         }
+        .form-error {
+            display: none;
+            margin-top: 0.7rem;
+            padding: 0.65rem 0.75rem;
+            border-radius: 8px;
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.25);
+            color: #b91c1c;
+            font-size: 0.88rem;
+        }
+        .form-error.show { display: block; }
+        .form-success {
+            display: none;
+            margin-top: 0.7rem;
+            padding: 0.65rem 0.75rem;
+            border-radius: 8px;
+            background: rgba(34, 197, 94, 0.12);
+            border: 1px solid rgba(34, 197, 94, 0.25);
+            color: #15803d;
+            font-size: 0.88rem;
+        }
+        .form-success.show { display: block; }
         .empty-state, .loading-state {
             padding: 1.6rem 1rem;
             text-align: center;
@@ -439,7 +461,7 @@
                         </div>
                         <div class="form-group">
                             <label for="customerEmail">Email *</label>
-                            <input id="customerEmail" type="email" placeholder="name@example.com" autocomplete="email">
+                            <input id="customerEmail" type="text" inputmode="email" placeholder="name@example.com" autocomplete="email">
                         </div>
                         <div class="form-group">
                             <label for="customerPhone">Number *</label>
@@ -452,11 +474,13 @@
                     </div>
 
                     <div class="actions">
-                        <button type="button" class="btn-primary" id="generateBtn" disabled>Generate Invoice</button>
+                        <button type="button" class="btn-primary" id="generateBtn">Generate Invoice</button>
                         <button type="button" class="btn-secondary" id="printBtn" disabled>Print / Save PDF</button>
                         <button type="button" class="btn-secondary" id="resetBtn">Reset</button>
                     </div>
-                    <p class="hint">Catalog prices are final (GST-inclusive). Invoice shows taxable value + Gst 18% like the Airpay template.</p>
+                    <div id="formError" class="form-error" role="alert"></div>
+                    <div id="formSuccess" class="form-success" role="status"></div>
+                    <p class="hint">1) Select at least one course on the left · 2) Fill invoice fields · 3) Click Generate Invoice. Catalog prices are GST-inclusive.</p>
                 </aside>
             </div>
 
@@ -505,11 +529,29 @@
     var resetBtn = document.getElementById('resetBtn');
     var invoiceSheet = document.getElementById('invoiceSheet');
     var invoicePlaceholder = document.getElementById('invoicePlaceholder');
+    var formErrorEl = document.getElementById('formError');
+    var formSuccessEl = document.getElementById('formSuccess');
+
+    function showError(msg) {
+        formSuccessEl.className = 'form-success';
+        formSuccessEl.textContent = '';
+        formErrorEl.textContent = msg || '';
+        formErrorEl.className = msg ? 'form-error show' : 'form-error';
+    }
+
+    function showSuccess(msg) {
+        formErrorEl.className = 'form-error';
+        formErrorEl.textContent = '';
+        formSuccessEl.textContent = msg || '';
+        formSuccessEl.className = msg ? 'form-success show' : 'form-success';
+    }
 
     function todayInputValue() {
         var d = new Date();
-        var m = String(d.getMonth() + 1).padStart(2, '0');
-        var day = String(d.getDate()).padStart(2, '0');
+        var m = String(d.getMonth() + 1);
+        var day = String(d.getDate());
+        if (m.length < 2) m = '0' + m;
+        if (day.length < 2) day = '0' + day;
         return d.getFullYear() + '-' + m + '-' + day;
     }
 
@@ -540,7 +582,20 @@
     }
 
     function isValidEmail(value) {
-        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
+        // Accept practical emails including test@example / name@domain.com
+        return /^[^\s@]+@[^\s@]+$/.test(String(value || '').trim());
+    }
+
+    function validationMessage() {
+        var items = getSelectedItems();
+        if (!items.length) return 'Select at least one course from the product list (checkbox / quantity).';
+        if (!invoiceNumberEl.value.trim()) return 'Enter Invoice Number.';
+        if (!invoiceDateEl.value) return 'Select Invoice Date.';
+        if (nameEl.value.trim().length < 2) return 'Enter Bill To (Name).';
+        if (!isValidEmail(emailEl.value)) return 'Enter a valid Email (example: test@example.com).';
+        if (normalizePhone10(phoneEl.value).length !== 10) return 'Enter a valid 10-digit mobile Number.';
+        if (!utrEl.value.trim()) return 'Enter UTR NO.';
+        return '';
     }
 
     function getSelectedItems() {
@@ -597,22 +652,11 @@
     }
 
     function canGenerate() {
-        var items = getSelectedItems();
-        return (
-            items.length > 0 &&
-            invoiceNumberEl.value.trim().length > 0 &&
-            !!invoiceDateEl.value &&
-            nameEl.value.trim().length > 1 &&
-            isValidEmail(emailEl.value) &&
-            normalizePhone10(phoneEl.value).length === 10 &&
-            utrEl.value.trim().length > 0
-        );
+        return validationMessage() === '';
     }
 
     function updateButtons() {
-        var ok = canGenerate();
-        generateBtn.disabled = !ok;
-        printBtn.disabled = !(generated && ok);
+        printBtn.disabled = !generated;
     }
 
     function setQty(id, qty) {
@@ -624,6 +668,8 @@
         generated = false;
         invoiceSheet.hidden = true;
         invoicePlaceholder.hidden = false;
+        showError('');
+        showSuccess('');
         renderList(searchEl.value);
         updateButtons();
     }
@@ -749,9 +795,14 @@
     }
 
     function generateInvoice() {
-        if (!canGenerate()) {
+        var err = validationMessage();
+        if (err) {
+            generated = false;
+            invoiceSheet.hidden = true;
+            invoicePlaceholder.hidden = false;
+            showError(err);
             updateButtons();
-            return;
+            return false;
         }
 
         var items = getSelectedItems();
@@ -769,8 +820,10 @@
         invoiceSheet.hidden = false;
         invoicePlaceholder.hidden = true;
         generated = true;
+        showSuccess('Invoice generated. Use Print / Save PDF to download.');
         updateButtons();
         invoiceSheet.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return true;
     }
 
     productListEl.addEventListener('click', function (e) {
@@ -802,14 +855,20 @@
         el.addEventListener('input', function () {
             generated = false;
             printBtn.disabled = true;
+            showError('');
+            showSuccess('');
             updateButtons();
         });
     });
 
-    generateBtn.addEventListener('click', generateInvoice);
+    generateBtn.addEventListener('click', function () {
+        generateInvoice();
+    });
     printBtn.addEventListener('click', function () {
-        if (!generated) generateInvoice();
-        if (generated) window.print();
+        if (!generated) {
+            if (!generateInvoice()) return;
+        }
+        window.print();
     });
     resetBtn.addEventListener('click', function () {
         selection = {};
@@ -823,6 +882,8 @@
         invoiceSheet.hidden = true;
         invoiceSheet.innerHTML = '';
         invoicePlaceholder.hidden = false;
+        showError('');
+        showSuccess('');
         renderList(searchEl.value);
         updateButtons();
     });
