@@ -105,6 +105,16 @@
             font-weight: 700;
             color: var(--primary-color);
             font-size: 0.95rem;
+            text-align: right;
+        }
+        .product-price-base {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: var(--text-tertiary);
+        }
+        .product-price-final {
+            display: block;
         }
         .qty-control {
             display: inline-flex;
@@ -339,7 +349,7 @@
                             <span id="gstAmount">₹0.00</span>
                         </div>
                         <div class="totals-row final">
-                            <span>Final Payable</span>
+                            <span>Final Payable (incl. 18% GST)</span>
                             <span id="finalAmount">₹0.00</span>
                         </div>
                     </div>
@@ -393,6 +403,12 @@
     function money(n) {
         var v = Number(n) || 0;
         return '₹' + v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function withGst(base) {
+        var subtotal = Number(base) || 0;
+        var gstAmount = Math.round(subtotal * GST_RATE * 100) / 100;
+        return Math.round((subtotal + gstAmount) * 100) / 100;
     }
 
     function escapeHtml(str) {
@@ -478,9 +494,12 @@
         } else {
             selectedLinesEl.className = 'selected-lines';
             selectedLinesEl.innerHTML = items.map(function (item) {
+                var lineBase = item.price * item.quantity;
+                var lineFinal = withGst(lineBase);
                 return '<div class="selected-line"><span>' +
                     escapeHtml(item.title) + ' × ' + item.quantity +
-                    '</span><span>' + money(item.price * item.quantity) + '</span></div>';
+                    '<br><small style="color:var(--text-tertiary)">Base ' + money(lineBase) + ' + GST 18%</small>' +
+                    '</span><span>' + money(lineFinal) + '</span></div>';
             }).join('');
         }
 
@@ -535,7 +554,10 @@
                         '<div class="meta">' + escapeHtml(p.category || '') + (p.duration ? ' · ' + escapeHtml(p.duration) : '') + '</div>' +
                     '</div>' +
                     '<div class="product-side">' +
-                        '<div class="product-price">' + money(p.price) + '</div>' +
+                        '<div class="product-price">' +
+                            '<span class="product-price-base">Base ' + money(p.price) + '</span>' +
+                            '<span class="product-price-final">' + money(withGst(p.price)) + ' incl. GST</span>' +
+                        '</div>' +
                         '<div class="qty-control">' +
                             '<button type="button" data-act="dec" aria-label="Decrease quantity">−</button>' +
                             '<input type="number" min="0" max="' + MAX_QTY + '" value="' + qty + '" aria-label="Quantity">' +
