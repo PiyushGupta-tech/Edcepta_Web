@@ -449,7 +449,7 @@
                 <section class="panel" aria-label="Product catalog">
                     <h2>Products</h2>
                     <div class="toolbar">
-                        <input id="productSearch" class="billing-search" type="search" placeholder="Search courses..." autocomplete="off">
+                        <input id="productSearch" class="billing-search" type="search" placeholder="Search by name, category, or price (e.g. 500, 1000)..." autocomplete="off">
                         <span class="meta" id="productCount">Loading…</span>
                     </div>
                     <div class="product-list" id="productList">
@@ -943,14 +943,28 @@
     }
 
     function filteredProducts(query) {
-        var q = String(query || '').trim().toLowerCase();
+        var raw = String(query || '').trim();
+        var q = raw.toLowerCase();
         if (!q) return products.slice();
+
+        // Support price search: 500, 1000, ₹1000, 1,000
+        var priceRaw = raw.replace(/[₹,\s]/g, '');
+        var isPriceSearch = /^\d+$/.test(priceRaw);
+        var priceNum = isPriceSearch ? Number(priceRaw) : NaN;
+
         return products.filter(function (p) {
-            return (
-                String(p.title || '').toLowerCase().indexOf(q) !== -1 ||
-                String(p.category || '').toLowerCase().indexOf(q) !== -1 ||
-                String(p.id || '').toLowerCase().indexOf(q) !== -1
-            );
+            var title = String(p.title || '').toLowerCase();
+            var category = String(p.category || '').toLowerCase();
+            var id = String(p.id || '').toLowerCase();
+            var price = Number(p.price) || 0;
+
+            if (title.indexOf(q) !== -1) return true;
+            if (category.indexOf(q) !== -1) return true;
+            if (id.indexOf(q) !== -1) return true;
+            if (isPriceSearch && price === priceNum) return true;
+            // Also match typed digits inside price text (e.g. "3000" finds 3000)
+            if (isPriceSearch && String(price).indexOf(priceRaw) !== -1 && price === priceNum) return true;
+            return false;
         });
     }
 
