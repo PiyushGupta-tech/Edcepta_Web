@@ -488,7 +488,6 @@
 
                     <div class="actions">
                         <button type="button" class="btn-primary" id="generateBtn">Generate Invoice</button>
-                        <button type="button" class="btn-primary" id="downloadBtn" disabled>Download Invoice</button>
                         <button type="button" class="btn-secondary" id="printBtn" disabled>Print</button>
                         <button type="button" class="btn-secondary" id="resetBtn">Reset</button>
                     </div>
@@ -545,7 +544,6 @@
     var phoneEl = document.getElementById('customerPhone');
     var utrEl = document.getElementById('utrNumber');
     var generateBtn = document.getElementById('generateBtn');
-    var downloadBtn = document.getElementById('downloadBtn');
     var printBtn = document.getElementById('printBtn');
     var resetBtn = document.getElementById('resetBtn');
     var downloadBtnBottom = document.getElementById('downloadBtnBottom');
@@ -682,7 +680,7 @@
 
     function updateButtons() {
         printBtn.disabled = !generated || downloading;
-        downloadBtn.disabled = !generated || downloading;
+        if (downloadBtnBottom) downloadBtnBottom.disabled = !generated || downloading;
         if (invoiceDownloadBar) {
             invoiceDownloadBar.hidden = !generated;
         }
@@ -769,8 +767,6 @@
         var render = null;
 
         downloading = true;
-        downloadBtn.disabled = true;
-        downloadBtn.textContent = 'Downloading…';
         if (downloadBtnBottom) {
             downloadBtnBottom.disabled = true;
             downloadBtnBottom.textContent = 'Downloading…';
@@ -823,9 +819,7 @@
                 render.host.parentNode.removeChild(render.host);
             }
             downloading = false;
-            downloadBtn.textContent = 'Download Invoice';
             if (downloadBtnBottom) {
-                downloadBtnBottom.disabled = false;
                 downloadBtnBottom.textContent = 'Download Invoice PDF';
             }
             updateButtons();
@@ -1025,7 +1019,6 @@
         el.addEventListener('input', function () {
             generated = false;
             printBtn.disabled = true;
-            downloadBtn.disabled = true;
             if (invoiceDownloadBar) invoiceDownloadBar.hidden = true;
             showError('');
             showSuccess('');
@@ -1035,9 +1028,6 @@
 
     generateBtn.addEventListener('click', function () {
         generateInvoice();
-    });
-    downloadBtn.addEventListener('click', function () {
-        downloadInvoicePdf();
     });
     if (downloadBtnBottom) {
         downloadBtnBottom.addEventListener('click', function () {
